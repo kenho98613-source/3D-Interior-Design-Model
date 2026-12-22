@@ -130,7 +130,7 @@ function createRugTexture(): THREE.CanvasTexture | null {
 // Material & Geometry Helpers
 // ---------------------------------------------------------------------------
 
-function makeMat(
+export function makeMat(
   color: string | number,
   roughness = 0.72,
   metalness = 0.02,
@@ -157,17 +157,17 @@ function makeMat(
   return mat;
 }
 
-function makeFabricMat(colorHex: string, roughness = 0.92): THREE.MeshStandardMaterial {
+export function makeFabricMat(colorHex: string, roughness = 0.92): THREE.MeshStandardMaterial {
   const tex = createFabricTexture();
   return makeMat(colorHex, roughness, 0.0, { map: tex });
 }
 
-function makeOakMat(colorHex = '#DEC19A', roughness = 0.54): THREE.MeshStandardMaterial {
+export function makeOakMat(colorHex = '#DEC19A', roughness = 0.54): THREE.MeshStandardMaterial {
   const tex = createOakTexture();
   return makeMat(colorHex, roughness, 0.04, { map: tex });
 }
 
-function shadeHex(hex: string, factor: number): string {
+export function shadeHex(hex: string, factor: number): string {
   const c = new THREE.Color(hex);
   if (factor >= 0) {
     c.lerp(new THREE.Color('#FFFFFF'), Math.min(1, factor));
@@ -177,7 +177,7 @@ function shadeHex(hex: string, factor: number): string {
   return `#${c.getHexString()}`;
 }
 
-function addMesh(
+export function addMesh(
   parent: THREE.Object3D,
   geo: THREE.BufferGeometry,
   mat: THREE.Material,
@@ -218,7 +218,7 @@ function createRoundedRectShape(w: number, d: number, radius: number): THREE.Sha
 /**
  * Extrudes a rounded horizontal slab grounded at local y = 0..height.
  */
-function createRoundedSlabGeo(
+export function createRoundedSlabGeo(
   w: number,
   h: number,
   d: number,
@@ -254,7 +254,7 @@ function createRoundedSlabGeo(
 /**
  * Soft plush throw pillow built from a squashed sphere with pinched proportions.
  */
-function addThrowPillow(
+export function addThrowPillow(
   parent: THREE.Object3D,
   w: number,
   h: number,

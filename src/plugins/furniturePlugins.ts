@@ -7,6 +7,7 @@ import type {
   RoomId,
 } from '../types/model';
 import { BUILTIN_PROCEDURAL_BUILDERS } from './proceduralBuilders';
+import { EXPANDED_PROCEDURAL_BUILDERS } from './expandedBuilders';
 
 /**
  * Extensible Furniture Plugin Registry, Parametric Item Creator & GLB Runtime Loader
@@ -22,20 +23,32 @@ const builderRegistry = new Map<string, ProceduralFurnitureBuilder>();
 /** Default procedural generator key per furniture category */
 export const CATEGORY_DEFAULT_GENERATOR: Record<FurnitureCategory, string> = {
   sofa: 'sofa_modular',
-  coffee_table: 'table_pedestal',
-  tv_console: 'tv_floating_rounded',
+  table: 'table_pedestal',
+  tv: 'tv_floating_rounded',
   bed: 'bed_platform_master',
-  wardrobe: 'wardrobe_flush',
-  desk_chair: 'desk_oak',
+  wardrobe: 'wardrobe_c_shape',
+  desk: 'desk_pc_workstation',
+  vanity: 'vanity_floating_legless',
+  chair: 'chair_ergo',
   dining: 'dining_foldable',
   rug: 'rug_rect',
+  helper: 'helper_bed_storage',
   lighting: 'lamp_floor_pleated',
   decor: 'plant_olive',
+  coffee_table: 'table_pedestal',
+  tv_console: 'tv_floating_rounded',
+  desk_chair: 'desk_oak',
 };
 
-// Register all built-in Cream Atelier & Nordic Oak procedural builders
+// Register all built-in Cream Atelier, Nordic Oak & Wave 2 Expanded procedural builders
 for (const [key, builder] of Object.entries(BUILTIN_PROCEDURAL_BUILDERS)) {
   builderRegistry.set(key, builder);
+}
+for (const [key, builder] of Object.entries(EXPANDED_PROCEDURAL_BUILDERS)) {
+  builderRegistry.set(key, builder);
+}
+if (BUILTIN_PROCEDURAL_BUILDERS.wardrobe_flush) {
+  builderRegistry.set('wardrobe_cream_3door', BUILTIN_PROCEDURAL_BUILDERS.wardrobe_flush);
 }
 
 export function registerProceduralBuilder(
@@ -145,15 +158,21 @@ export interface ParametricPluginInput {
 
 const VALID_CATEGORIES = new Set<FurnitureCategory>([
   'sofa',
-  'coffee_table',
-  'tv_console',
+  'table',
+  'tv',
+  'rug',
   'bed',
   'wardrobe',
-  'desk_chair',
+  'desk',
+  'vanity',
+  'chair',
   'dining',
-  'rug',
+  'helper',
   'lighting',
   'decor',
+  'coffee_table',
+  'tv_console',
+  'desk_chair',
 ]);
 
 function clampDim(val: number, min: number, max: number, fallback: number): number {
@@ -206,11 +225,13 @@ export function createParametricPluginItem(input: ParametricPluginInput): {
 
   const defaultRoomHint: RoomId =
     input.roomHint ??
-    (category === 'bed' || category === 'wardrobe'
+    (category === 'bed' || category === 'wardrobe' || category === 'vanity'
       ? 'master'
-      : category === 'desk_chair'
-        ? 'single'
-        : 'living');
+      : category === 'helper'
+        ? 'helper'
+        : category === 'desk_chair' || category === 'desk' || category === 'chair'
+          ? 'single'
+          : 'living');
 
   const plugin: FurniturePlugin = {
     id: pluginId,
@@ -222,12 +243,18 @@ export function createParametricPluginItem(input: ParametricPluginInput): {
     enabled: true,
     categories: [
       'sofa',
+      'table',
+      'tv',
       'coffee_table',
       'tv_console',
       'bed',
       'wardrobe',
+      'desk',
+      'vanity',
+      'chair',
       'desk_chair',
       'dining',
+      'helper',
       'rug',
       'lighting',
       'decor',

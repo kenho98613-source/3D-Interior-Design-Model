@@ -36,7 +36,6 @@ const DimensionLine: React.FC<{
 
   return (
     <group>
-      {/* Main dimension line */}
       <Line
         points={[
           [start[0], y, start[1]],
@@ -45,7 +44,6 @@ const DimensionLine: React.FC<{
         color="#7A6A58"
         lineWidth={1.3}
       />
-      {/* End ticks */}
       <Line
         points={[
           [start[0] - nx * tick, y, start[1] - nz * tick],
@@ -77,43 +75,40 @@ export const Plan2DOverlay: React.FC = () => {
   const helperVariant = useModelStore((s) => s.helperVariant);
 
   const is2D = cameraMode === '2d';
-  const showSwingArcs = is2D || showLockOverlay;
+  const showDoorSymbols = is2D || showLockOverlay;
 
-  const swingArcs = useMemo(() => {
-    // 1. DOOR_MAIN: hinge at (6.165, 1.486), r = 0.862, closed along +Z (PI/2) -> open along -X (PI)
-    const mainArc = buildArcPoints(6.165, 1.486, 0.862, Math.PI / 2, Math.PI, 0.025);
-    const mainLeaf: [number, number, number][] = [
+  const { mainArc, mainLeaf, isKitchenSliding, isBathSliding } = useMemo(() => {
+    const kitchenDoor = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_KITCHEN');
+    const bathDoor = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_BATH');
+
+    // DOOR_MAIN: hinged inward-up swing arc at (6.165, 1.486), r = 0.862
+    const mArc = buildArcPoints(6.165, 1.486, 0.862, Math.PI / 2, Math.PI, 0.025);
+    const mLeaf: [number, number, number][] = [
       [6.165, 0.025, 1.486],
       [6.165 - 0.862, 0.025, 1.486],
     ];
 
-    // 2. DOOR_KITCHEN: hinge at (4.62, 0.69), r = 0.68, closed along +X (0) -> open along -Z (-PI/2)
-    const kitchenArc = buildArcPoints(4.62, 0.69, 0.68, 0, -Math.PI / 2, 0.025);
-    const kitchenLeaf: [number, number, number][] = [
-      [4.62, 0.025, 0.69],
-      [4.62, 0.025, 0.69 - 0.68],
-    ];
-
-    // 3. DOOR_BATH: hinge at (4.43, 1.94), r = 0.78, closed along -Z (-PI/2) -> open along -X (-PI)
-    const bathArc = buildArcPoints(4.43, 1.94, 0.78, -Math.PI / 2, -Math.PI, 0.025);
-    const bathLeaf: [number, number, number][] = [
-      [4.43, 0.025, 1.94],
-      [4.43 - 0.78, 0.025, 1.94],
-    ];
-
-    return { mainArc, mainLeaf, kitchenArc, kitchenLeaf, bathArc, bathLeaf };
+    return {
+      mainArc: mArc,
+      mainLeaf: mLeaf,
+      isKitchenSliding: kitchenDoor?.doorStyle === 'glass-sliding',
+      isBathSliding: bathDoor?.doorStyle === 'wood-sliding',
+    };
   }, []);
 
   if (!is2D && !showLockOverlay) return null;
 
+  const slideColor = showLockOverlay ? '#D97706' : '#6B5A49';
+  const yPlan = 0.03;
+
   return (
     <group name="plan-2d-and-lock-overlay">
-      {/* 1. Architectural 2D Door Swing Arcs */}
-      {showSwingArcs && (
-        <group name="door-swing-arcs">
+      {/* 1. Architectural 2D Door Symbols (Hinged Swing Arc for Main Door; Sliding Tracks for Kitchen & Bathroom) */}
+      {showDoorSymbols && (
+        <group name="door-plan-symbols">
           {/* Main Entrance Door inward-up swing arc */}
           <Line
-            points={swingArcs.mainArc}
+            points={mainArc}
             color={showLockOverlay ? '#C2410C' : '#6B5A49'}
             lineWidth={1.6}
             dashed
@@ -121,57 +116,104 @@ export const Plan2DOverlay: React.FC = () => {
             gapSize={0.05}
           />
           <Line
-            points={swingArcs.mainLeaf}
+            points={mainLeaf}
             color={showLockOverlay ? '#C2410C' : '#6B5A49'}
             lineWidth={1.8}
           />
 
-          {/* Kitchen Fire-Rated Door swing arc */}
-          <Line
-            points={swingArcs.kitchenArc}
-            color={showLockOverlay ? '#D97706' : '#7A6A58'}
-            lineWidth={1.4}
-            dashed
-            dashSize={0.07}
-            gapSize={0.04}
-          />
-          <Line
-            points={swingArcs.kitchenLeaf}
-            color={showLockOverlay ? '#D97706' : '#7A6A58'}
-            lineWidth={1.4}
-          />
+          {/* Kitchen Glass Sliding Door CAD Track + Offset Panel + Arrow Symbol */}
+          {isKitchenSliding && (
+            <group name="plan-symbol-kitchen-sliding">
+              {/* Track rail line */}
+              <Line
+                points={[
+                  [4.6, yPlan, 0.805],
+                  [6.02, yPlan, 0.805],
+                ]}
+                color={slideColor}
+                lineWidth={1.4}
+                dashed
+                dashSize={0.08}
+                gapSize={0.04}
+              />
+              {/* Offset sliding glass door leaf indicator */}
+              <Line
+                points={[
+                  [5.28, yPlan + 0.005, 0.785],
+                  [5.98, yPlan + 0.005, 0.785],
+                  [5.98, yPlan + 0.005, 0.825],
+                  [5.28, yPlan + 0.005, 0.825],
+                  [5.28, yPlan + 0.005, 0.785],
+                ]}
+                color={showLockOverlay ? '#B45309' : '#4E7A7D'}
+                lineWidth={1.8}
+              />
+              {/* Directional slide arrow inside opening */}
+              <Line
+                points={[
+                  [4.74, yPlan, 0.855],
+                  [5.18, yPlan, 0.855],
+                  [5.1, yPlan, 0.83],
+                ]}
+                color={slideColor}
+                lineWidth={1.3}
+              />
+            </group>
+          )}
 
-          {/* Bathroom Door swing arc */}
-          <Line
-            points={swingArcs.bathArc}
-            color={showLockOverlay ? '#D97706' : '#7A6A58'}
-            lineWidth={1.4}
-            dashed
-            dashSize={0.07}
-            gapSize={0.04}
-          />
-          <Line
-            points={swingArcs.bathLeaf}
-            color={showLockOverlay ? '#D97706' : '#7A6A58'}
-            lineWidth={1.4}
-          />
+          {/* Bathroom Wood Sliding Door CAD Track + Offset Panel + Arrow Symbol */}
+          {isBathSliding && (
+            <group name="plan-symbol-bath-sliding">
+              {/* Track rail line along foyer east face */}
+              <Line
+                points={[
+                  [4.545, yPlan, 0.36],
+                  [4.545, yPlan, 1.94],
+                ]}
+                color={slideColor}
+                lineWidth={1.4}
+                dashed
+                dashSize={0.08}
+                gapSize={0.04}
+              />
+              {/* Offset sliding oak wood panel indicator */}
+              <Line
+                points={[
+                  [4.525, yPlan + 0.005, 0.4],
+                  [4.565, yPlan + 0.005, 0.4],
+                  [4.565, yPlan + 0.005, 1.2],
+                  [4.525, yPlan + 0.005, 1.2],
+                  [4.525, yPlan + 0.005, 0.4],
+                ]}
+                color={showLockOverlay ? '#B45309' : '#8C6239'}
+                lineWidth={1.8}
+              />
+              {/* Directional slide arrow along doorway */}
+              <Line
+                points={[
+                  [4.605, yPlan, 1.8],
+                  [4.605, yPlan, 1.32],
+                  [4.58, yPlan, 1.4],
+                ]}
+                color={slideColor}
+                lineWidth={1.3}
+              />
+            </group>
+          )}
         </group>
       )}
 
       {/* 2. Subtle Lock Overlay Floor Zones (Main Door Clearance + VBK Bathroom & Kitchen) */}
       {showLockOverlay && (
         <group name="lock-overlay-zones">
-          {/* Main Door Clearance No-Placement Zone */}
           <mesh position={[5.74, 0.015, 1.9]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[0.84, 0.94]} />
             <meshBasicMaterial color="#EA580C" transparent opacity={0.14} depthWrite={false} />
           </mesh>
-          {/* VBK Bathroom Locked Zone */}
           <mesh position={[3.695, 0.015, 1.0]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[1.45, 1.98]} />
             <meshBasicMaterial color="#D97706" transparent opacity={0.1} depthWrite={false} />
           </mesh>
-          {/* VBK Kitchen Locked Zone */}
           <mesh position={[5.327, 0.015, -0.34]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[1.65, 2.04]} />
             <meshBasicMaterial color="#D97706" transparent opacity={0.1} depthWrite={false} />
@@ -188,8 +230,8 @@ export const Plan2DOverlay: React.FC = () => {
             const subLabel =
               room.id === 'helper'
                 ? helperVariant === 'optionA'
-                  ? '方案 A 落地牆櫃房'
-                  : '方案 B 閣樓牆櫃'
+                  ? '方案 A 可移動模組'
+                  : '方案 B 可移動閣樓'
                 : room.nameEn;
 
             return (

@@ -458,79 +458,209 @@ const InteriorAndLowerDoors: React.FC<{
         </mesh>
       </group>
 
-      {/* DOOR_KITCHEN: VBK Fire-Rated Door (swung open inward into kitchen for smooth FP walkthrough) */}
-      <group
-        name="door-kitchen"
-        onClick={(e) => {
-          if (useModelStore.getState().measureMode) return;
-          e.stopPropagation();
-          onLockedClick(
-            'DOOR_KITCHEN',
-            '梗廚防火木門（680mm，VBK 原位保留）',
-            '梗廚防火門屬 VBK 預製結構及消防規範範圍，不可拆改為開放式廚房。'
-          );
-        }}
-      >
-        <mesh position={[4.96, 2.065, 0.7325]}>
-          <boxGeometry args={[0.72, 0.036, 0.11]} />
-          <meshStandardMaterial color="#E6DDCF" roughness={0.5} />
-        </mesh>
-        <mesh position={[4.615, 1.04, 0.7325]}>
-          <boxGeometry args={[0.032, 2.08, 0.11]} />
-          <meshStandardMaterial color="#E6DDCF" roughness={0.5} />
-        </mesh>
-        <mesh position={[5.305, 1.04, 0.7325]}>
-          <boxGeometry args={[0.032, 2.08, 0.11]} />
-          <meshStandardMaterial color="#E6DDCF" roughness={0.5} />
-        </mesh>
-        <group position={[4.63, 0, 0.69]} rotation={[0, 1.46, 0]}>
-          <mesh position={[0.33, 1.03, -0.022]} castShadow receiveShadow>
-            <boxGeometry args={[0.66, 2.05, 0.042]} />
-            <meshStandardMaterial map={textures.paleOakMap} color="#E6D4BC" roughness={0.52} />
-          </mesh>
-          <mesh position={[0.58, 1.0, -0.055]}>
-            <boxGeometry args={[0.09, 0.016, 0.025]} />
-            <meshStandardMaterial color="#2C2825" roughness={0.35} metalness={0.65} />
-          </mesh>
-        </group>
-      </group>
+      {/* DOOR_KITCHEN: VBK Opening (locked) — Glass Sliding Door (玻璃趟門) when doorStyle === 'glass-sliding' */}
+      {(() => {
+        const kitchenDoor = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_KITCHEN');
+        const isGlassSliding = kitchenDoor?.doorStyle === 'glass-sliding';
+        const frameChampagne = '#CDB79E';
 
-      {/* DOOR_BATH: VBK Bathroom Door (swung open inward into bathroom along south wall) */}
-      <group
-        name="door-bath"
-        onClick={(e) => {
-          if (useModelStore.getState().measureMode) return;
-          e.stopPropagation();
-          onLockedClick(
-            'DOOR_BATH',
-            '浴室門（780mm，VBK 原位保留）',
-            '浴室 VBK 結構門洞受預製組件限制，須保留原位。'
-          );
-        }}
-      >
-        <mesh position={[4.4725, 2.065, 1.55]}>
-          <boxGeometry args={[0.11, 0.036, 0.82]} />
-          <meshStandardMaterial color="#EAE3D9" roughness={0.48} />
-        </mesh>
-        <mesh position={[4.4725, 1.04, 1.155]}>
-          <boxGeometry args={[0.11, 2.08, 0.032]} />
-          <meshStandardMaterial color="#EAE3D9" roughness={0.48} />
-        </mesh>
-        <mesh position={[4.4725, 1.04, 1.945]}>
-          <boxGeometry args={[0.11, 2.08, 0.032]} />
-          <meshStandardMaterial color="#EAE3D9" roughness={0.48} />
-        </mesh>
-        <group position={[4.43, 0, 1.93]} rotation={[0, -1.48, 0]}>
-          <mesh position={[-0.022, 1.03, -0.37]} castShadow receiveShadow>
-            <boxGeometry args={[0.04, 2.05, 0.74]} />
-            <meshStandardMaterial color="#F2ECE4" roughness={0.45} />
-          </mesh>
-          <mesh position={[-0.055, 1.0, -0.66]}>
-            <boxGeometry args={[0.026, 0.016, 0.09]} />
-            <meshStandardMaterial color="#2C2825" roughness={0.35} metalness={0.65} />
-          </mesh>
-        </group>
-      </group>
+        return (
+          <group
+            name="door-kitchen"
+            onClick={(e) => {
+              if (useModelStore.getState().measureMode) return;
+              e.stopPropagation();
+              onLockedClick(
+                'DOOR_KITCHEN',
+                isGlassSliding
+                  ? '梗廚玻璃趟門（680mm VBK 原位門洞，不可改動結構開孔）'
+                  : '梗廚防火木門（680mm，VBK 原位保留）',
+                '廚房門洞屬 VBK 預製結構固定位置，門葉已升級為省位玻璃趟門，結構開孔維持原位。'
+              );
+            }}
+          >
+            {/* Fixed structural doorway jambs (X = 4.62..5.30, Z = 0.7325) */}
+            <mesh position={[4.96, 2.065, 0.7325]}>
+              <boxGeometry args={[0.72, 0.036, 0.105]} />
+              <meshStandardMaterial color="#E6DDCF" roughness={0.5} />
+            </mesh>
+            <mesh position={[4.615, 1.04, 0.7325]}>
+              <boxGeometry args={[0.032, 2.08, 0.105]} />
+              <meshStandardMaterial color="#E6DDCF" roughness={0.5} />
+            </mesh>
+            <mesh position={[5.305, 1.04, 0.7325]}>
+              <boxGeometry args={[0.032, 2.08, 0.105]} />
+              <meshStandardMaterial color="#E6DDCF" roughness={0.5} />
+            </mesh>
+
+            {isGlassSliding ? (
+              <group name="door-kitchen-glass-sliding">
+                {/* Sleek brushed-champagne overhead sliding track rail on foyer face (Z = 0.79, X = 4.58..6.04) */}
+                <mesh position={[5.31, 2.115, 0.792]} castShadow>
+                  <boxGeometry args={[1.46, 0.044, 0.045]} />
+                  <meshStandardMaterial color={frameChampagne} roughness={0.32} metalness={0.55} />
+                </mesh>
+                {/* Concealed track channel slot */}
+                <mesh position={[5.31, 2.092, 0.792]}>
+                  <boxGeometry args={[1.44, 0.01, 0.016]} />
+                  <meshStandardMaterial color="#595047" roughness={0.5} metalness={0.4} />
+                </mesh>
+
+                {/* Slim champagne aluminum-framed translucent reeded/clear glass door leaf slid cleanly open to right (X = 5.28..5.98) */}
+                <group position={[5.63, 0, 0.796]}>
+                  {/* Top & bottom slim rails */}
+                  <mesh position={[0, 2.065, 0]} castShadow>
+                    <boxGeometry args={[0.7, 0.036, 0.032]} />
+                    <meshStandardMaterial color={frameChampagne} roughness={0.32} metalness={0.55} />
+                  </mesh>
+                  <mesh position={[0, 0.025, 0]} castShadow>
+                    <boxGeometry args={[0.7, 0.042, 0.032]} />
+                    <meshStandardMaterial color={frameChampagne} roughness={0.32} metalness={0.55} />
+                  </mesh>
+                  {/* Left & right vertical aluminum stiles */}
+                  <mesh position={[-0.335, 1.045, 0]} castShadow>
+                    <boxGeometry args={[0.032, 2.06, 0.032]} />
+                    <meshStandardMaterial color={frameChampagne} roughness={0.32} metalness={0.55} />
+                  </mesh>
+                  <mesh position={[0.335, 1.045, 0]} castShadow>
+                    <boxGeometry args={[0.032, 2.06, 0.032]} />
+                    <meshStandardMaterial color={frameChampagne} roughness={0.32} metalness={0.55} />
+                  </mesh>
+                  {/* Mid horizontal muntin bar */}
+                  <mesh position={[0, 0.96, 0]}>
+                    <boxGeometry args={[0.65, 0.018, 0.024]} />
+                    <meshStandardMaterial color={frameChampagne} roughness={0.32} metalness={0.55} />
+                  </mesh>
+                  {/* Translucent reeded/clear tempered glass pane */}
+                  <mesh position={[0, 1.045, 0]}>
+                    <boxGeometry args={[0.64, 1.99, 0.01]} />
+                    <meshPhysicalMaterial
+                      color="#FAF7F0"
+                      transparent
+                      opacity={0.42}
+                      roughness={0.14}
+                      metalness={0.06}
+                      bumpMap={textures.reededGlassBump}
+                      bumpScale={0.009}
+                      alphaMap={textures.reededGlassAlpha}
+                      depthWrite={false}
+                    />
+                  </mesh>
+                  {/* Vertical brushed pull bar on leading left stile */}
+                  <mesh position={[-0.31, 1.04, 0.024]}>
+                    <boxGeometry args={[0.014, 0.3, 0.018]} />
+                    <meshStandardMaterial color="#8E7960" roughness={0.28} metalness={0.68} />
+                  </mesh>
+                  {/* Top hanger brackets */}
+                  {[-0.24, 0.24].map((hx, idx) => (
+                    <mesh key={idx} position={[hx, 2.092, 0]}>
+                      <boxGeometry args={[0.038, 0.024, 0.024]} />
+                      <meshStandardMaterial color="#6D6154" roughness={0.35} metalness={0.65} />
+                    </mesh>
+                  ))}
+                </group>
+              </group>
+            ) : (
+              <group position={[4.63, 0, 0.69]} rotation={[0, 1.46, 0]}>
+                <mesh position={[0.33, 1.03, -0.022]} castShadow receiveShadow>
+                  <boxGeometry args={[0.66, 2.05, 0.042]} />
+                  <meshStandardMaterial map={textures.paleOakMap} color="#E6D4BC" roughness={0.52} />
+                </mesh>
+                <mesh position={[0.58, 1.0, -0.055]}>
+                  <boxGeometry args={[0.09, 0.016, 0.025]} />
+                  <meshStandardMaterial color="#2C2825" roughness={0.35} metalness={0.65} />
+                </mesh>
+              </group>
+            )}
+          </group>
+        );
+      })()}
+
+      {/* DOOR_BATH: VBK Opening (locked) — Warm Pale Oak Wood Sliding Door (木系趟門) when doorStyle === 'wood-sliding' */}
+      {(() => {
+        const bathDoor = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_BATH');
+        const isWoodSliding = bathDoor?.doorStyle === 'wood-sliding';
+
+        return (
+          <group
+            name="door-bath"
+            onClick={(e) => {
+              if (useModelStore.getState().measureMode) return;
+              e.stopPropagation();
+              onLockedClick(
+                'DOOR_BATH',
+                isWoodSliding
+                  ? '浴室木系趟門（780mm VBK 原位門洞，不可改動結構開孔）'
+                  : '浴室門（780mm，VBK 原位保留）',
+                '浴室 VBK 結構門洞受預製組件限制須保留原位，門葉已升級為溫潤原木系省位趟門。'
+              );
+            }}
+          >
+            {/* Fixed structural doorway jambs (X = 4.4725, Z = 1.16..1.94) */}
+            <mesh position={[4.4725, 2.065, 1.55]}>
+              <boxGeometry args={[0.105, 0.036, 0.82]} />
+              <meshStandardMaterial color="#E6D5BE" roughness={0.5} />
+            </mesh>
+            <mesh position={[4.4725, 1.04, 1.155]}>
+              <boxGeometry args={[0.105, 2.08, 0.032]} />
+              <meshStandardMaterial color="#E6D5BE" roughness={0.5} />
+            </mesh>
+            <mesh position={[4.4725, 1.04, 1.945]}>
+              <boxGeometry args={[0.105, 2.08, 0.032]} />
+              <meshStandardMaterial color="#E6D5BE" roughness={0.5} />
+            </mesh>
+
+            {isWoodSliding ? (
+              <group name="door-bath-wood-sliding">
+                {/* Matte-black / espresso minimalist top sliding track rail along foyer east face (X = 4.532, Z = 0.36..1.96) */}
+                <mesh position={[4.534, 2.115, 1.16]} castShadow>
+                  <boxGeometry args={[0.042, 0.04, 1.6]} />
+                  <meshStandardMaterial color="#3B312A" roughness={0.38} metalness={0.55} />
+                </mesh>
+
+                {/* Warm pale natural oak wood-grain sliding door leaf slid cleanly open northward (Z = 0.40..1.20, clearing doorway Z = 1.16..1.94!) */}
+                <group position={[4.538, 0, 0.8]}>
+                  {/* Main pale oak wood door panel */}
+                  <mesh position={[0, 1.045, 0]} castShadow receiveShadow>
+                    <boxGeometry args={[0.036, 2.06, 0.8]} />
+                    <meshStandardMaterial map={textures.paleOakMap} color="#DFC29B" roughness={0.5} />
+                  </mesh>
+                  {/* Subtle vertical architectural flute grooves on foyer face (+X) */}
+                  {[-0.22, 0, 0.22].map((zg, i) => (
+                    <mesh key={i} position={[0.019, 1.045, zg]}>
+                      <boxGeometry args={[0.004, 1.94, 0.006]} />
+                      <meshStandardMaterial color="#B5936C" roughness={0.65} />
+                    </mesh>
+                  ))}
+                  {/* Recessed matte-black vertical edge pull handle on leading south edge */}
+                  <mesh position={[0.022, 1.04, 0.32]}>
+                    <boxGeometry args={[0.012, 0.24, 0.022]} />
+                    <meshStandardMaterial color="#2A2420" roughness={0.35} metalness={0.68} />
+                  </mesh>
+                  {/* Overhead sliding roller hangers */}
+                  {[-0.28, 0.28].map((hz, idx) => (
+                    <mesh key={idx} position={[0, 2.092, hz]}>
+                      <boxGeometry args={[0.024, 0.028, 0.04]} />
+                      <meshStandardMaterial color="#2D2622" roughness={0.35} metalness={0.65} />
+                    </mesh>
+                  ))}
+                </group>
+              </group>
+            ) : (
+              <group position={[4.43, 0, 1.93]} rotation={[0, -1.48, 0]}>
+                <mesh position={[-0.022, 1.03, -0.37]} castShadow receiveShadow>
+                  <boxGeometry args={[0.04, 2.05, 0.74]} />
+                  <meshStandardMaterial color="#F2ECE4" roughness={0.45} />
+                </mesh>
+                <mesh position={[-0.055, 1.0, -0.66]}>
+                  <boxGeometry args={[0.026, 0.016, 0.09]} />
+                  <meshStandardMaterial color="#2C2825" roughness={0.35} metalness={0.65} />
+                </mesh>
+              </group>
+            )}
+          </group>
+        );
+      })()}
 
       {/* DOOR_MASTER: Flush cream sliding door slid open for smooth FP walkthrough */}
       <group name="door-master">

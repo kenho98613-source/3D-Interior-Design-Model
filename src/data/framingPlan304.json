@@ -293,6 +293,7 @@
       "height": 2.08,
       "kind": "kitchen_fire_door",
       "swingDirection": "inward_up",
+      "doorStyle": "glass-sliding",
       "locked": true,
       "fireRated": true,
       "passableInFP": true
@@ -307,6 +308,7 @@
       "height": 2.08,
       "kind": "bathroom_door",
       "swingDirection": "inward_left",
+      "doorStyle": "wood-sliding",
       "locked": true,
       "fireRated": false,
       "passableInFP": true

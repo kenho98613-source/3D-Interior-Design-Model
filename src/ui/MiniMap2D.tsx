@@ -186,7 +186,8 @@ export const MiniMap2D: React.FC = () => {
 
   const helperBounds = FRAMING_PLAN.helperRoom.bounds;
   const helperOptA = FRAMING_PLAN.helperRoom.optionA;
-  const helperOptB = FRAMING_PLAN.helperRoom.optionB;
+  const kitchenDoor = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_KITCHEN');
+  const bathDoor = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_BATH');
 
   return (
     <div
@@ -330,7 +331,7 @@ export const MiniMap2D: React.FC = () => {
                 );
               })}
 
-              {/* Dynamic Helper's Room Option A / Option B Footprint */}
+              {/* Dynamic Helper's Room Option A / Option B Zone Backdrop (furniture rendered live below) */}
               <g>
                 <rect
                   x={helperBounds.minX}
@@ -339,14 +340,14 @@ export const MiniMap2D: React.FC = () => {
                   height={helperBounds.maxZ - helperBounds.minZ}
                   fill={
                     helperVariant === 'optionA'
-                      ? 'rgba(235, 221, 202, 0.65)'
+                      ? 'rgba(235, 221, 202, 0.34)'
                       : 'url(#loftHatch)'
                   }
                   stroke="#B5845A"
-                  strokeWidth={0.06}
+                  strokeWidth={0.05}
                   strokeDasharray={helperVariant === 'optionB' ? '0.14 0.08' : undefined}
                 />
-                {helperVariant === 'optionA' ? (
+                {helperVariant === 'optionA' && (
                   <>
                     {/* Sliding pocket doorway opening on west face */}
                     <line
@@ -364,57 +365,6 @@ export const MiniMap2D: React.FC = () => {
                       y2={helperOptA.doorwayZ[1] - 0.06}
                       stroke="#B5845A"
                       strokeWidth={0.045}
-                    />
-                    {/* Built-in platform bed silhouette */}
-                    <rect
-                      x={helperBounds.minX + 0.14}
-                      y={helperOptA.coffeeNicheZ[0] + 0.04}
-                      width={0.86}
-                      height={1.06}
-                      rx={0.05}
-                      fill="#E7D4BA"
-                      stroke="#A17A54"
-                      strokeWidth={0.035}
-                    />
-                  </>
-                ) : (
-                  <>
-                    {/* Option B vertical access ladder rungs */}
-                    <g stroke="#7A5737" strokeWidth={0.045}>
-                      <line
-                        x1={helperBounds.minX - 0.12}
-                        y1={helperOptB.ladderCenterZ - 0.22}
-                        x2={helperBounds.minX - 0.12}
-                        y2={helperOptB.ladderCenterZ + 0.22}
-                      />
-                      <line
-                        x1={helperBounds.minX - 0.12}
-                        y1={helperOptB.ladderCenterZ - 0.14}
-                        x2={helperBounds.minX}
-                        y2={helperOptB.ladderCenterZ - 0.14}
-                      />
-                      <line
-                        x1={helperBounds.minX - 0.12}
-                        y1={helperOptB.ladderCenterZ}
-                        x2={helperBounds.minX}
-                        y2={helperOptB.ladderCenterZ}
-                      />
-                      <line
-                        x1={helperBounds.minX - 0.12}
-                        y1={helperOptB.ladderCenterZ + 0.14}
-                        x2={helperBounds.minX}
-                        y2={helperOptB.ladderCenterZ + 0.14}
-                      />
-                    </g>
-                    {/* Coffee bar niche on south-west face */}
-                    <rect
-                      x={helperBounds.minX}
-                      y={helperOptB.coffeeNicheZ[0]}
-                      width={0.45}
-                      height={helperOptB.coffeeNicheZ[1] - helperOptB.coffeeNicheZ[0]}
-                      fill="#DFC6A6"
-                      stroke="#A17A54"
-                      strokeWidth={0.035}
                     />
                   </>
                 )}
@@ -588,7 +538,7 @@ export const MiniMap2D: React.FC = () => {
                 />
               </g>
 
-              {/* Kitchen Fire Door (inward_up into kitchen) */}
+              {/* Kitchen Door (glass-sliding track + offset translucent glass panel) */}
               <g>
                 <line
                   x1={4.62}
@@ -598,16 +548,42 @@ export const MiniMap2D: React.FC = () => {
                   stroke="#FAF7F2"
                   strokeWidth={0.12}
                 />
-                <path
-                  d="M 4.62 0.0525 A 0.68 0.68 0 0 1 5.3 0.7325"
-                  fill="none"
-                  stroke="#9C8E7F"
-                  strokeWidth={0.04}
-                  strokeDasharray="0.09 0.07"
-                />
+                {kitchenDoor?.doorStyle === 'glass-sliding' ? (
+                  <>
+                    {/* Top sliding track rail extending cleanly east */}
+                    <line
+                      x1={4.6}
+                      y1={0.79}
+                      x2={5.82}
+                      y2={0.79}
+                      stroke="#7A8F9B"
+                      strokeWidth={0.032}
+                      strokeDasharray="0.1 0.06"
+                    />
+                    {/* Offset translucent glass sliding door leaf */}
+                    <rect
+                      x={5.14}
+                      y={0.755}
+                      width={0.68}
+                      height={0.065}
+                      rx={0.015}
+                      fill="#CBE6F5"
+                      stroke="#4F7A94"
+                      strokeWidth={0.032}
+                    />
+                  </>
+                ) : (
+                  <path
+                    d="M 4.62 0.0525 A 0.68 0.68 0 0 1 5.3 0.7325"
+                    fill="none"
+                    stroke="#9C8E7F"
+                    strokeWidth={0.04}
+                    strokeDasharray="0.09 0.07"
+                  />
+                )}
               </g>
 
-              {/* Bathroom Door (inward_left into bath) */}
+              {/* Bathroom Door (wood-sliding track + offset pale-oak wood panel) */}
               <g>
                 <line
                   x1={4.4725}
@@ -617,13 +593,39 @@ export const MiniMap2D: React.FC = () => {
                   stroke="#FAF7F2"
                   strokeWidth={0.12}
                 />
-                <path
-                  d="M 3.6925 1.16 A 0.78 0.78 0 0 0 4.4725 1.94"
-                  fill="none"
-                  stroke="#9C8E7F"
-                  strokeWidth={0.04}
-                  strokeDasharray="0.09 0.07"
-                />
+                {bathDoor?.doorStyle === 'wood-sliding' ? (
+                  <>
+                    {/* Vertical sliding track rail along bath east wall */}
+                    <line
+                      x1={4.535}
+                      y1={0.58}
+                      x2={4.535}
+                      y2={1.94}
+                      stroke="#A07B56"
+                      strokeWidth={0.032}
+                      strokeDasharray="0.1 0.06"
+                    />
+                    {/* Offset warm pale-oak wood sliding door leaf */}
+                    <rect
+                      x={4.502}
+                      y={0.68}
+                      width={0.068}
+                      height={0.76}
+                      rx={0.015}
+                      fill="#DFC39D"
+                      stroke="#8A623C"
+                      strokeWidth={0.032}
+                    />
+                  </>
+                ) : (
+                  <path
+                    d="M 3.6925 1.16 A 0.78 0.78 0 0 0 4.4725 1.94"
+                    fill="none"
+                    stroke="#9C8E7F"
+                    strokeWidth={0.04}
+                    strokeDasharray="0.09 0.07"
+                  />
+                )}
               </g>
 
               {/* Master & Single Doorway Openings */}

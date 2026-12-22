@@ -26,16 +26,22 @@ import type { FurnitureCategory, RoomId } from '../types/model';
 import { FurnitureThumbnailSvg } from './FurnitureThumbnailSvg';
 
 const CATEGORY_LABEL_ZH: Record<FurnitureCategory, string> = {
-  sofa: '梳化',
-  coffee_table: '茶几',
-  tv_console: '電視櫃',
-  bed: '睡床',
-  wardrobe: '衣櫃／儲物櫃',
-  desk_chair: '書枱／座椅',
-  dining: '餐枱',
+  sofa: 'L型／梳化',
+  table: '茶几／枱',
+  tv: '電視櫃',
   rug: '地毯',
+  bed: '睡床',
+  wardrobe: '衣櫃／吊櫃',
+  desk: '電腦台／書枱',
+  vanity: '無腳梳妝台',
+  chair: '座椅／梳妝凳',
+  dining: '餐枱',
+  helper: '工人房模組',
   lighting: '燈飾',
   decor: '裝飾／綠植',
+  coffee_table: '茶几',
+  tv_console: '電視櫃',
+  desk_chair: '書枱／床頭几',
 };
 
 const ROOM_LABEL_ZH: Record<RoomId, string> = {
@@ -75,18 +81,22 @@ function normalizeDeg(rad: number): number {
   return deg < 0 ? deg + 360 : deg;
 }
 
+const SWAP_GROUPS: readonly (readonly FurnitureCategory[])[] = [
+  ['sofa'],
+  ['wardrobe'],
+  ['bed'],
+  ['vanity', 'desk', 'desk_chair'],
+  ['chair', 'desk_chair'],
+  ['coffee_table', 'table', 'dining'],
+  ['tv_console', 'tv'],
+  ['rug'],
+  ['helper'],
+  ['lighting', 'decor'],
+];
+
 function isCompatibleSwap(a: FurnitureCategory, b: FurnitureCategory): boolean {
   if (a === b) return true;
-  if (
-    (a === 'coffee_table' && b === 'dining') ||
-    (a === 'dining' && b === 'coffee_table')
-  ) {
-    return true;
-  }
-  if ((a === 'lighting' && b === 'decor') || (a === 'decor' && b === 'lighting')) {
-    return true;
-  }
-  return false;
+  return SWAP_GROUPS.some((group) => group.includes(a) && group.includes(b));
 }
 
 type DockTab = 'item' | 'measure';

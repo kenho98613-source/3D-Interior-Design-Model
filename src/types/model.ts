@@ -71,6 +71,7 @@ export interface DoorOpening {
     | 'inward_right'
     | 'sliding'
     | 'folding';
+  readonly doorStyle?: 'hinged' | 'glass-sliding' | 'wood-sliding';
   readonly locked: boolean;
   readonly fireRated?: boolean;
   readonly passableInFP: boolean;
@@ -229,15 +230,21 @@ export interface FramingPlanSpec {
 
 export type FurnitureCategory =
   | 'sofa'
-  | 'coffee_table'
-  | 'tv_console'
+  | 'table'
+  | 'tv'
+  | 'rug'
   | 'bed'
   | 'wardrobe'
-  | 'desk_chair'
+  | 'desk'
+  | 'vanity'
+  | 'chair'
   | 'dining'
-  | 'rug'
+  | 'helper'
   | 'lighting'
-  | 'decor';
+  | 'decor'
+  | 'coffee_table'
+  | 'tv_console'
+  | 'desk_chair';
 
 export interface FurnitureMaterialSwatch {
   readonly id: string;
@@ -291,6 +298,7 @@ export interface FurnitureInstance {
   readonly colorHex: string;
   readonly scale?: number;
   readonly locked?: boolean;
+  readonly presetGroup?: 'helper-optionA' | 'helper-optionB';
 }
 
 export interface TeleportRequest {

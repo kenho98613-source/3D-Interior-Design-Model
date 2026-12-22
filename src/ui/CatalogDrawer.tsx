@@ -19,25 +19,38 @@ import type {
 } from '../types/model';
 import { FurnitureThumbnailSvg } from './FurnitureThumbnailSvg';
 
-type CatalogFilterId = 'all' | 'living' | 'master' | 'single' | 'helper' | 'lighting_decor';
+type CatalogFilterId =
+  | 'all'
+  | 'sofa'
+  | 'wardrobe'
+  | 'vanity_pc'
+  | 'bed'
+  | 'living_tables'
+  | 'helper'
+  | 'lighting_decor';
 
 const CATALOG_FILTERS: { id: CatalogFilterId; label: string }[] = [
   { id: 'all', label: '全部' },
-  { id: 'living', label: '客廳' },
-  { id: 'master', label: '主人房' },
-  { id: 'single', label: '單人房' },
-  { id: 'helper', label: '工人房' },
+  { id: 'sofa', label: 'L型/梳化' },
+  { id: 'wardrobe', label: '衣櫃/吊櫃' },
+  { id: 'vanity_pc', label: '梳妝/電腦台' },
+  { id: 'bed', label: '床具' },
+  { id: 'living_tables', label: '客廳/茶几' },
+  { id: 'helper', label: '工人房模組' },
   { id: 'lighting_decor', label: '燈飾裝飾' },
 ];
 
 const CATEGORY_OPTIONS: { value: FurnitureCategory; label: string; defaultGenKey: string }[] = [
-  { value: 'sofa', label: '梳化', defaultGenKey: 'sofa_modular' },
+  { value: 'sofa', label: 'L型／梳化', defaultGenKey: 'sofa_l_left' },
+  { value: 'wardrobe', label: '衣櫃／吊櫃', defaultGenKey: 'wardrobe_c_shape' },
+  { value: 'vanity', label: '無腳梳妝台', defaultGenKey: 'vanity_floating_legless' },
+  { value: 'desk', label: '電腦台／書枱', defaultGenKey: 'desk_pc_workstation' },
+  { value: 'chair', label: '座椅／梳妝凳', defaultGenKey: 'chair_ergo' },
+  { value: 'bed', label: '睡床', defaultGenKey: 'bed_single_storage' },
   { value: 'coffee_table', label: '茶几', defaultGenKey: 'table_pedestal' },
   { value: 'tv_console', label: '電視櫃', defaultGenKey: 'tv_floating_rounded' },
   { value: 'dining', label: '餐枱', defaultGenKey: 'dining_foldable' },
-  { value: 'bed', label: '睡床', defaultGenKey: 'bed_single_storage' },
-  { value: 'wardrobe', label: '衣櫃／儲物櫃', defaultGenKey: 'wardrobe_flush' },
-  { value: 'desk_chair', label: '書枱／座椅／床頭几', defaultGenKey: 'desk_oak' },
+  { value: 'helper', label: '工人房模組', defaultGenKey: 'helper_bed_storage' },
   { value: 'rug', label: '地毯', defaultGenKey: 'rug_rect' },
   { value: 'lighting', label: '燈飾', defaultGenKey: 'lamp_floor_pleated' },
   { value: 'decor', label: '裝飾／綠植', defaultGenKey: 'plant_olive' },
@@ -55,31 +68,33 @@ function formatMm(meters: number): string {
   return Math.round(meters * 1000).toLocaleString('en-US');
 }
 
+const SWAP_GROUPS: readonly (readonly FurnitureCategory[])[] = [
+  ['sofa'],
+  ['wardrobe'],
+  ['bed'],
+  ['vanity', 'desk', 'desk_chair'],
+  ['chair', 'desk_chair'],
+  ['coffee_table', 'table', 'dining'],
+  ['tv_console', 'tv'],
+  ['rug'],
+  ['helper'],
+  ['lighting', 'decor'],
+];
+
 function isCompatibleSwap(
   selectedCat: FurnitureCategory,
   candidateCat: FurnitureCategory
 ): boolean {
   if (selectedCat === candidateCat) return true;
-  // Allow cross-swapping tables/dining or lighting/decor smoothly
-  if (
-    (selectedCat === 'coffee_table' && candidateCat === 'dining') ||
-    (selectedCat === 'dining' && candidateCat === 'coffee_table')
-  ) {
-    return true;
-  }
-  if (
-    (selectedCat === 'lighting' && candidateCat === 'decor') ||
-    (selectedCat === 'decor' && candidateCat === 'lighting')
-  ) {
-    return true;
-  }
-  return false;
+  return SWAP_GROUPS.some(
+    (group) => group.includes(selectedCat) && group.includes(candidateCat)
+  );
 }
 
 /**
  * Right-Hand Collapsible Warm Cream Atelier Drawer (Style 1)
  * Keeps 90%+ viewport open when closed; slides smoothly from right with
- * Furniture Catalog (search, room/category filters, one-click swap, swatches)
+ * Furniture Catalog (search, category filters, one-click swap, swatches)
  * and Plugin Manager (toggle plugins, .glb/.gltf upload, custom parametric plugin creator).
  */
 export const CatalogDrawer: React.FC = () => {
@@ -160,33 +175,38 @@ export const CatalogDrawer: React.FC = () => {
     return catalogItems.filter((item) => {
       if (!enabledPluginIds.has(item.pluginId)) return false;
 
-      // Filter pill check
-      if (filter === 'living') {
-        if (
-          item.roomHint !== 'living' ||
-          item.category === 'lighting' ||
-          item.category === 'decor'
-        ) {
+      if (filter === 'sofa') {
+        if (item.category !== 'sofa') return false;
+      } else if (filter === 'wardrobe') {
+        if (item.category !== 'wardrobe') return false;
+      } else if (filter === 'vanity_pc') {
+        const isVanityOrPc =
+          item.category === 'vanity' ||
+          item.category === 'desk' ||
+          item.category === 'chair' ||
+          item.category === 'desk_chair';
+        if (!isVanityOrPc) return false;
+      } else if (filter === 'bed') {
+        const isBed =
+          item.category === 'bed' ||
+          item.id.includes('bed') ||
+          item.id.includes('loft');
+        if (!isBed) return false;
+      } else if (filter === 'living_tables') {
+        const isLivingTable =
+          item.category === 'coffee_table' ||
+          item.category === 'table' ||
+          item.category === 'tv_console' ||
+          item.category === 'tv' ||
+          item.category === 'dining' ||
+          item.category === 'rug';
+        if (!isLivingTable) return false;
+      } else if (filter === 'helper') {
+        if (item.category !== 'helper' && item.roomHint !== 'helper') {
           return false;
         }
-      } else if (filter === 'master') {
-        if (item.roomHint !== 'master') return false;
-      } else if (filter === 'single') {
-        if (item.roomHint !== 'single') return false;
-      } else if (filter === 'helper') {
-        const helperFriendly =
-          item.roomHint === 'helper' ||
-          item.category === 'desk_chair' ||
-          item.category === 'wardrobe' ||
-          item.category === 'lighting' ||
-          item.dimensions.width <= 1.05;
-        if (!helperFriendly) return false;
       } else if (filter === 'lighting_decor') {
-        if (
-          item.category !== 'lighting' &&
-          item.category !== 'decor' &&
-          item.category !== 'rug'
-        ) {
+        if (item.category !== 'lighting' && item.category !== 'decor') {
           return false;
         }
       }
