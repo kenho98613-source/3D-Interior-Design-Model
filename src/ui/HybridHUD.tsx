@@ -46,6 +46,7 @@ import type {
   RoomId,
 } from '../types/model';
 import { CatalogDrawer } from './CatalogDrawer';
+import { ExportMenuItems } from './ExportMenuItems';
 import { MiniMap2D } from './MiniMap2D';
 
 const CAMERA_MODES: {
@@ -690,6 +691,13 @@ export const HybridHUD: React.FC = () => {
                 role="menu"
                 className="spatial-glass absolute right-0 mt-2 w-48 overflow-hidden rounded-2xl p-1.5 text-xs shadow-xl"
               >
+                <ExportMenuItems
+                  onDone={(message, tone) => {
+                    setMenuOpen(false);
+                    showToast(message, tone);
+                  }}
+                />
+                <div className="my-1 h-px bg-cream-sand/80" />
                 <button
                   type="button"
                   role="menuitem"
