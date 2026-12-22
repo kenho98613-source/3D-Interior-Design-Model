@@ -8,6 +8,7 @@ import { FurnitureSystem } from './scene/furniture/FurnitureSystem';
 import { MeasureTool3D } from './scene/measure/MeasureTool3D';
 import { HybridHUD } from './ui/HybridHUD';
 import { ItemInspectorDock } from './ui/ItemInspectorDock';
+import { LayoutNotice } from './ui/LayoutNotice';
 import { useModelStore } from './store/useModelStore';
 
 const SceneLighting: React.FC = () => {
@@ -207,6 +208,7 @@ export const App: React.FC = () => {
         </div>
 
         <HybridHUD />
+        <LayoutNotice />
       </div>
     </div>
   );
