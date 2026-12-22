@@ -46,8 +46,8 @@ import type {
   RoomId,
 } from '../types/model';
 import { CatalogDrawer } from './CatalogDrawer';
-import { LoftHeadroomNotice } from './SurveyStatusCard';
 import { MiniMap2D } from './MiniMap2D';
+import { LoftHeadroomNotice } from './SurveyStatusCard';
 
 const CAMERA_MODES: {
   id: CameraMode;
