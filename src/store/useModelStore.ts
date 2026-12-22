@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import framingPlanRaw from '../data/framingPlan304.json';
+import { resolveSurvey } from '../data/surveyParams';
 import type {
   CameraMode,
   FramingPlanSpec,
@@ -16,10 +17,13 @@ import type {
   Vec3Tuple,
 } from '../types/model';
 
-/** Deep-frozen immutable Framing Plan specification for Ko Hei Court 3/F Flat 304 */
-export const FRAMING_PLAN: FramingPlanSpec = Object.freeze(
-  framingPlanRaw as unknown as FramingPlanSpec
-);
+const resolved = resolveSurvey(framingPlanRaw as unknown as FramingPlanSpec);
+
+/** Immutable Framing Plan specification for Ko Hei Court 3/F Flat 304, with survey values applied */
+export const FRAMING_PLAN: FramingPlanSpec = Object.freeze(resolved.plan);
+
+/** Geometry derived from `pendingSurveyParams` (beams, plaster, MCB, Option B headroom) */
+export const SURVEY = Object.freeze(resolved.survey);
 
 /**
  * Shared exact millimeter coordinate contract for the upgraded TV Feature Wall
@@ -1220,7 +1224,7 @@ export function clampFurniturePosition(
   const halfX = (absCos * width + absSin * depth) * 0.5;
   const halfZ = (absSin * width + absCos * depth) * 0.5;
 
-  const pad = 0.02;
+  const pad = Math.max(0.02, SURVEY.plasterM + 0.005);
   let x = Math.max(FRAMING_PLAN.envelope.minX + pad + halfX, Math.min(FRAMING_PLAN.envelope.maxX - pad - halfX, targetX));
   let z = Math.max(FRAMING_PLAN.envelope.hallMinZ + pad + halfZ, Math.min(FRAMING_PLAN.envelope.hallMaxZ - pad - halfZ, targetZ));
   let blockedBy: string | null = null;

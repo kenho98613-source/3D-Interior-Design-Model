@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
-import { FRAMING_PLAN, TV_WALL_MILLWORK, useModelStore } from '../../store/useModelStore';
+import { FRAMING_PLAN, SURVEY, TV_WALL_MILLWORK, useModelStore } from '../../store/useModelStore';
 import { useArchitectureTextures } from './materials';
 
 /**
@@ -1010,7 +1010,7 @@ export const WetZonesAndMillwork: React.FC = () => {
       {/* ===================================================================== */}
       {/* 4. LIVING ROOM SOUTH WALL FRAMED ART (auto-hides when South cuts away)*/}
       {/* ===================================================================== */}
-      <group ref={southArtRef} name="living-south-wall-art">
+      <group ref={southArtRef} name="living-south-wall-art" position={[0, 0, -SURVEY.plasterM]}>
         {[
           { x: 3.16, map: textures.livingArtLeftMap },
           { x: 3.96, map: textures.livingArtRightMap },
@@ -1046,7 +1046,7 @@ export const WetZonesAndMillwork: React.FC = () => {
             <meshStandardMaterial color="#F5F0E8" roughness={0.88} />
           </mesh>
 
-          <mesh position={[3.58, 2.512, 4.49]}>
+          <mesh position={[3.58, 2.512, 4.49 - SURVEY.plasterM]}>
             <boxGeometry args={[2.92, 0.014, 0.022]} />
             <meshStandardMaterial
               color="#FFF5E1"
@@ -1064,7 +1064,7 @@ export const WetZonesAndMillwork: React.FC = () => {
               toneMapped={false}
             />
           </mesh>
-          <mesh position={[1.44, 2.512, 0.04]}>
+          <mesh position={[1.44, 2.512, 0.04 + SURVEY.plasterM]}>
             <boxGeometry args={[2.6, 0.012, 0.018]} />
             <meshStandardMaterial
               color="#FFF5E1"
@@ -1073,7 +1073,7 @@ export const WetZonesAndMillwork: React.FC = () => {
               toneMapped={false}
             />
           </mesh>
-          <mesh position={[1.05, 2.512, 4.49]}>
+          <mesh position={[1.05, 2.512, 4.49 - SURVEY.plasterM]}>
             <boxGeometry args={[1.9, 0.012, 0.018]} />
             <meshStandardMaterial
               color="#FFF5E1"
@@ -1114,7 +1114,7 @@ export const WetZonesAndMillwork: React.FC = () => {
       {/* 6. SUBTLE CREAM/OAK FLOOR BASEBOARD SKIRTINGS                         */}
       {/* ===================================================================== */}
       <group name="baseboard-skirtings">
-        <mesh position={[2.53, 0.032, 4.518]}>
+        <mesh position={[2.53, 0.032, 4.518 - SURVEY.plasterM]}>
           <boxGeometry args={[5.05, 0.064, 0.012]} />
           <meshStandardMaterial color="#EFE7DC" roughness={0.5} />
         </mesh>
@@ -1126,7 +1126,7 @@ export const WetZonesAndMillwork: React.FC = () => {
           <boxGeometry args={[2.07, 0.064, 0.01]} />
           <meshStandardMaterial color="#EFE7DC" roughness={0.5} />
         </mesh>
-        <mesh position={[1.435, 0.032, 0.008]}>
+        <mesh position={[1.435, 0.032, 0.008 + SURVEY.plasterM]}>
           <boxGeometry args={[2.86, 0.064, 0.012]} />
           <meshStandardMaterial color="#EFE7DC" roughness={0.5} />
         </mesh>

@@ -117,6 +117,21 @@
 6. **房委會《高曦苑裝修指引》內之核准間隔牆示意圖（Indicative Approved Partition Plan）**：
    - 售樓說明書 p.106 註明該指引於交吉時提供，業主日後應核對內部非結構間隔牆（輕質磚／木板／鋁框玻璃）之荷載及消防通風規定。
 
+#### 收樓後如何更新模型
+
+修改 `src/data/framingPlan304.json` 的 `pendingSurveyParams`，並將已實測項目的 `verified` 改為 `true`。牆、窗及大門的平面位置不受影響。
+
+| 欄位 | 單位 | 對模型的影響 |
+| :--- | :--- | :--- |
+| `dropBeams.assumedDropM` | 米 | 由 2,520 mm 天花向下計的樑深。大於 0 時在 `beams` 所列牆頂顯示橫樑，並重新計算方案 B 淨高；超過 300 mm 提示不可行。 |
+| `dropBeams.beams` | 米 | 橫樑所貼牆身及闊度。現有兩條（南牆、走廊牆）及 250 mm 闊度只屬示意，須按結構圖修正。 |
+| `windowSillsM` | 米 | 窗台離地高度。窗頂高度不變，玻璃高度隨窗台增減，冷氣機台跟隨窗台。 |
+| `plasterToleranceMm.estimatedMm` | 毫米 | `verified` 為 `true` 後才在外牆及主力牆面加上批盪層，並收窄傢俬可擺放範圍；VBK 預製牆不加。 |
+| `mcbAndGasCoordinates` | 米 | 電箱面板中心座標（大門側牆）。方案 B 只在 `verified` 為 `true` 時顯示面板。 |
+| `acMultiSplitReadiness`、`approvedPartitionPlan` | – | 只在介面顯示核實狀態，不影響幾何。 |
+
+超出合理範圍的數值（例如把毫米當成米輸入）不會套用，介面會列出原因。
+
 ---
 
 ## 3. 空間分區規劃建議（Recommended Spatial Zoning for Flat 304）

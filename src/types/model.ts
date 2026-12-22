@@ -157,6 +157,13 @@ export interface PendingSurveyParams {
     readonly verified: boolean;
     readonly assumedDropM: number;
     readonly slabThicknessOptionsMm: readonly number[];
+    /** Candidate beam runs along the inner face of a wall; indicative until verified */
+    readonly beams: readonly {
+      readonly id: string;
+      readonly labelZh: string;
+      readonly wallId: string;
+      readonly widthM: number;
+    }[];
   };
   readonly windowSillsM: {
     readonly verified: boolean;

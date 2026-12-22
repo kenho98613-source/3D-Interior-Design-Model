@@ -2,7 +2,8 @@ import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Line } from '@react-three/drei';
 import * as THREE from 'three';
-import { FRAMING_PLAN, useModelStore } from '../../store/useModelStore';
+import { getPlasterFace } from '../../data/surveyParams';
+import { FRAMING_PLAN, SURVEY, useModelStore } from '../../store/useModelStore';
 import type { DoorOpening, WallSegment, WindowOpening } from '../../types/model';
 import { useArchitectureTextures } from './materials';
 
@@ -161,6 +162,75 @@ function buildWallSubBoxes(
 
   return { boxes, length, angle };
 }
+
+/** Measured plaster as a finish layer in front of the locked wall, following the same openings */
+function buildPlasterBoxes(wall: WallSegment, wallBoxes: readonly WallSubBox[]): WallSubBox[] {
+  const face = getPlasterFace(wall.id);
+  if (SURVEY.plasterM <= 0 || !face) return [];
+  const offset = (wall.thickness + SURVEY.plasterM) * 0.5;
+  return wallBoxes.flatMap((box) => {
+    let { cx, sx } = box;
+    if (face.runMax !== undefined) {
+      const minX = cx - sx * 0.5;
+      const maxX = Math.min(cx + sx * 0.5, face.runMax);
+      if (maxX - minX < 0.005) return [];
+      cx = (minX + maxX) * 0.5;
+      sx = maxX - minX;
+    }
+    return [
+      {
+        ...box,
+        key: `${box.key}-plaster`,
+        cx: cx + face.normal[0] * offset,
+        cz: box.cz + face.normal[1] * offset,
+        sx,
+        sz: SURVEY.plasterM,
+      },
+    ];
+  });
+}
+
+/** Ceiling drop beams; tinted while the depth and position are still estimates */
+const DropBeams: React.FC<{ side: CutawaySide; yOffset: number; translucent: boolean }> = ({
+  side,
+  yOffset,
+  translucent,
+}) => {
+  const drop = SURVEY.beamDropM;
+  if (drop <= 0) return null;
+  const { verified } = FRAMING_PLAN.pendingSurveyParams.dropBeams;
+  return (
+    <group name={`drop-beams-${side}`}>
+      {SURVEY.beams.map((beam, idx) =>
+        getWallCutawaySide(beam.wallId) !== side ? null : (
+          <mesh
+            key={beam.id}
+            position={[
+              (beam.minX + beam.maxX) * 0.5,
+              FRAMING_PLAN.netCeilingHeightM - drop * 0.5 - yOffset,
+              (beam.minZ + beam.maxZ) * 0.5,
+            ]}
+            castShadow
+            receiveShadow
+            userData={{ immutable: true, layer: 'framing' }}
+          >
+            <boxGeometry args={[beam.maxX - beam.minX, drop, beam.maxZ - beam.minZ]} />
+            {/* polygonOffset keeps the shared soffit from flickering where two beams meet */}
+            <meshStandardMaterial
+              color={verified ? FRAMING_PLAN.stylePalette.wallCreamHex : '#E2BE8C'}
+              roughness={0.88}
+              transparent={translucent}
+              opacity={translucent ? 0.4 : 1}
+              polygonOffset
+              polygonOffsetFactor={idx}
+              polygonOffsetUnits={idx}
+            />
+          </mesh>
+        )
+      )}
+    </group>
+  );
+};
 
 /** Single Bedroom full-height reeded + clear glass folding sliding partition along X = 2.10 */
 const SingleBedroomGlassPartition: React.FC = () => {
@@ -857,8 +927,8 @@ export const WallAndOpenings: React.FC = () => {
         const upper = buildWallSubBoxes(wall, CUTAWAY_H, wall.height, FRAMING_PLAN.windows, FRAMING_PLAN.doors);
         bySide[side].push({
           wall,
-          lowerBoxes: lower.boxes,
-          upperBoxes: upper.boxes,
+          lowerBoxes: [...lower.boxes, ...buildPlasterBoxes(wall, lower.boxes)],
+          upperBoxes: [...upper.boxes, ...buildPlasterBoxes(wall, upper.boxes)],
           length: lower.length,
           angle: lower.angle,
         });
@@ -1172,6 +1242,8 @@ export const WallAndOpenings: React.FC = () => {
                   />
                 );
               })}
+
+              <DropBeams side={side} yOffset={CUTAWAY_H} translucent={cameraMode === '2d'} />
 
               {/* Soft sheer cream bedroom curtains flanking W1 & W2 (auto-hide when West cuts away!) */}
               {side === 'west' && cameraMode !== '2d' && (
