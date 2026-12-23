@@ -100,6 +100,16 @@ const BUILT_IN_DRAWINGS: Record<
       <path d="M64 28 L77 12 H84 L71 28 V40 H64 Z" fill={OAK} stroke={STROKE} strokeWidth="1.2" strokeLinejoin="round" />
     </>
   ),
+  desk_joined: (color) => (
+    <>
+      <path d="M12 40 H26 V58 H12 Z" fill="#F4EFE8" stroke={STROKE} strokeWidth="1.35" />
+      <path d="M12 34 L22 27 H88 L80 34 Z" fill={color} stroke={STROKE} strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M12 34 H80 V40 H12 Z" fill={color} stroke={STROKE} strokeWidth="1.35" />
+      <path d="M80 34 L88 27 V33 L80 40 Z" fill={OAK} stroke={STROKE} strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="M32 40 H54 V45 H32 Z" fill="#F4EFE8" stroke={STROKE} strokeWidth="1.1" />
+      <path d="M46 12 H78 V27 H46 Z M62 27 V30" fill="#3C3630" stroke={STROKE} strokeWidth="1.2" />
+    </>
+  ),
   tatami_steps: (color) => (
     <>
       <path d="M24 57 V43 H72 V57 Z" fill={color} stroke={STROKE} strokeWidth="1.35" />

@@ -60,7 +60,7 @@ export const INITIAL_FURNITURE: FurnitureInstance[] = [
   },
 
   // Master Bedroom (X: 0..2.875, Z: 0..2.005): tatami platform against the single bedroom wall
-  // with a vanity cabinet on its foot end, desk against the bathroom wall
+  // with a vanity cabinet on its foot end, joined to a legless desk along the north wall
   {
     instanceId: 'inst-master-tatami',
     catalogId: 'tatami-platform-bed',
@@ -87,27 +87,27 @@ export const INITIAL_FURNITURE: FurnitureInstance[] = [
   },
   {
     instanceId: 'inst-master-desk',
-    catalogId: 'desk-pc-workstation',
+    catalogId: 'desk-joined-floating',
     roomId: 'master',
-    position: [2.633, 0, 0.72],
-    rotationY: FACING_WEST,
+    position: [2.302, 0, 0.32],
+    rotationY: 0,
     colorHex: '#DFC39D',
-    size: { depth: 0.45 },
   },
   {
     instanceId: 'inst-master-desk-cabinet',
     catalogId: 'ceiling-cabinet-desk',
     roomId: 'master',
-    position: [2.683, CEILING - 1.0, 0.72],
-    rotationY: FACING_WEST,
+    position: [2.483, CEILING - 1.0, 0.196],
+    rotationY: 0,
     colorHex: '#F4EFE8',
+    size: { width: 0.75 },
   },
   {
     instanceId: 'inst-master-chair',
     catalogId: 'chair-ergo-cream',
     roomId: 'master',
-    position: [2.245, 0, 0.92],
-    rotationY: FACING_EAST,
+    position: [2.45, 0, 0.9],
+    rotationY: FACING_NORTH,
     colorHex: '#EAE5DE',
   },
 
