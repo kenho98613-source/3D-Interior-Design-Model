@@ -112,7 +112,14 @@ export const JOINERY_DRAWINGS: Record<string, Drawing> = {
       <Books x={52} y={20.5} />
     </>
   ),
-  wall_shelf_single: (color) => (
+  wall_shelf_single: (color, widthM) =>
+    widthM < 1 ? (
+      <>
+        <Box x={30} y={36} w={36} h={3.6} fill={color} line={1.1} />
+        <Books x={37} y={35.5} />
+        <circle cx="57" cy="32" r="2.6" fill="none" stroke="#B96A42" strokeWidth="1.6" />
+      </>
+    ) : (
     <>
       <Box x={8} y={36} w={80} h={3.6} fill={color} line={1.1} />
       <Books x={16} y={35.5} />
@@ -129,7 +136,27 @@ export const JOINERY_DRAWINGS: Record<string, Drawing> = {
       <path d="M66 31.5 V26 M66 26 L63 22 M66 26 L69 21" stroke="#7C8E6B" strokeWidth="1.4" strokeLinecap="round" />
     </>
   ),
-  wall_shelf_multi: (color) => (
+  wall_shelf_staggered: (color) => (
+    <>
+      <Box x={20} y={48} w={34} h={3} fill={color} line={1} />
+      <Box x={42} y={32} w={34} h={3} fill={color} line={1} />
+      <Box x={20} y={16} w={34} h={3} fill={color} line={1} />
+      <Books x={27} y={47.5} />
+      <Books x={62} y={31.5} />
+      <circle cx="37" cy="12" r="2.6" fill="none" stroke="#B96A42" strokeWidth="1.6" />
+    </>
+  ),
+  wall_shelf_multi: (color, widthM) =>
+    widthM < 1 ? (
+      <>
+        {[16, 32, 48].map((y) => (
+          <Box key={y} x={31} y={y} w={34} h={3} fill={color} line={1} />
+        ))}
+        <Books x={37} y={31.5} />
+        <Books x={52} y={47.5} />
+        <circle cx="48" cy="12" r="2.6" fill="none" stroke="#B96A42" strokeWidth="1.6" />
+      </>
+    ) : (
     <>
       {[16, 32, 48].map((y) => (
         <Box key={y} x={12} y={y} w={72} h={3} fill={color} line={1} />
@@ -151,7 +178,16 @@ export const JOINERY_DRAWINGS: Record<string, Drawing> = {
       <Books x={54} y={15.5} />
     </>
   ),
-  wall_cabinet_open: (color) => (
+  wall_cabinet_open: (color, widthM) =>
+    widthM < 1 ? (
+      <>
+        <Box x={32} y={14} w={32} h={34} fill="#FBF8F3" line={1.2} />
+        <path d="M32 15 H64 M32 31 H64 M32 47 H64 M33 14 V48 M63 14 V48" stroke={color} strokeWidth="2.4" />
+        <rect x="30.8" y="12.8" width="34.4" height="36.4" stroke={STROKE} strokeWidth="0.9" />
+        <Books x={39} y={29.6} />
+        <circle cx="53" cy="42" r="2.6" fill="none" stroke="#B96A42" strokeWidth="1.6" />
+      </>
+    ) : (
     <>
       <Box x={8} y={24} w={80} h={18} fill="#FBF8F3" line={1.2} />
       <path d="M8 25 H88 M8 41 H88 M9 24 V42 M87 24 V42 M35 24 V42 M61 24 V42" stroke={color} strokeWidth="2.4" />

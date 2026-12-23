@@ -6,7 +6,7 @@ import { BOARD, Boxes, addFrame, addShelves, bookMats, furnish } from './joinery
 import { makeMat, shadeHex, type ProceduralBuilderFn } from './proceduralBuilders';
 
 /**
- * Long shelves and cabinets for the wall, and a free-standing rack. +Z is the front and y = 0 the
+ * Shelves and cabinets for the wall, and a free-standing rack. +Z is the front and y = 0 the
  * underside, which for a piece on the wall is not the floor.
  */
 
@@ -16,13 +16,13 @@ const shelvesOf = (item: FurnitureCatalogItem, fallback: number) =>
 const iron = () => makeMat('#4A3D33', 0.45, 0.55);
 
 /** Things along the top of a board, in groups with room between them */
-function addThings(group: THREE.Group, boxes: Boxes, w: number, y: number, clear: number, d: number, seed: number) {
+function addThings(group: THREE.Group, boxes: Boxes, w: number, y: number, clear: number, d: number, seed: number, x = 0) {
   const mats = bookMats();
   const groups = Math.max(1, Math.round(w / 0.75));
   const pitch = w / groups;
   for (let i = 0; i < groups; i++) {
     furnish(group, boxes, mats, {
-      x: -w / 2 + pitch * (i + 0.5),
+      x: x - w / 2 + pitch * (i + 0.5),
       w: Math.min(0.55, pitch * 0.8),
       y,
       clear,
@@ -76,6 +76,25 @@ const buildStack =
     boxes.drawInto(group);
     return group;
   };
+
+/** Short boards that step left and right on the way up */
+function buildStaggered(item: FurnitureCatalogItem, colorHex: string): THREE.Group {
+  const group = new THREE.Group();
+  const boxes = new Boxes();
+  const { width: w, depth: d, height: h } = item.dimensions;
+  const wood = finish(colorHex);
+  const t = JOINERY.wallBoard;
+  const count = Math.max(2, shelvesOf(item, 3));
+  const step = (h - t) / (count - 1);
+  const boardW = w * 0.6;
+  for (let i = 0; i < count; i++) {
+    const x = (i % 2 ? 1 : -1) * ((w - boardW) / 2);
+    boxes.add(wood, boardW, t, d, x, i * step + t / 2, 0);
+    addThings(group, boxes, boardW, i * step + t, i < count - 1 ? step - t : (item.headroom ?? 0.3), d, i, x);
+  }
+  boxes.drawInto(group);
+  return group;
+}
 
 function buildOpen(item: FurnitureCatalogItem, colorHex: string): THREE.Group {
   const group = new THREE.Group();
@@ -145,6 +164,7 @@ export const SHELF_CABINET_BUILDERS: Record<string, ProceduralBuilderFn> = {
   wall_shelf_led: buildSingle(true),
   wall_shelf_multi: buildStack(false),
   wall_shelf_bracket: buildStack(true),
+  wall_shelf_staggered: buildStaggered,
   wall_cabinet_open: buildOpen,
   wall_cabinet_doors: buildDoors,
   shelf_metal: buildMetal,

@@ -5,7 +5,7 @@ import type {
 } from '../types/model';
 
 /**
- * Cabinets with a table that folds or slides away, long shelves for the wall,
+ * Cabinets with a table that folds or slides away, long and short shelves for the wall,
  * and desks with cabinets above. Not quoted yet: a price of [0, 0] shows as not set.
  */
 
@@ -110,6 +110,7 @@ const DOUBLE_LEAF = table([
 ]);
 
 const LONG = [0.4, 3.6] as const;
+const SHORT = [0.2, 1.2] as const;
 const FIXING = '承重視乎牆身，鑽牆位置及五金要由師傅確認。';
 
 /** Shelves without a cabinet: the lowest and highest board mark the height of the piece */
@@ -315,6 +316,69 @@ export const JOINERY_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     generatorKey: 'wall_cabinet_doors',
     descriptionZh: `兩邊有門收雜物，中間橡木開放格放擺設，櫃底連 3000K 燈。層數指中間開放格的層板。${FIXING}`,
     tags: [SHELF_CABINET_TAG, '掛牆', '長條', '有門', '3000K燈光'],
+  }),
+  define({
+    id: 'wall-shelf-short',
+    nameZh: '短身掛牆層板',
+    nameEn: 'Short Floating Shelf',
+    category: 'cabinet',
+    roomHint: 'living',
+    dimensions: { width: 0.6, depth: 0.2, height: 0.03 },
+    mount: 'wall',
+    elevation: 1.5,
+    sizeLimits: { width: SHORT, depth: [0.1, 0.35], height: [0.018, 0.06] },
+    swatches: WOODS,
+    generatorKey: 'wall_shelf_single',
+    descriptionZh: `一塊短層板，適合床頭、門側或窄牆，最短 200 mm。${FIXING}`,
+    tags: [SHELF_CABINET_TAG, '掛牆', '短身', '暗藏托架'],
+  }),
+  define({
+    id: 'wall-shelf-short-multi',
+    nameZh: '多層短身掛牆層板',
+    nameEn: 'Stacked Short Floating Shelves',
+    category: 'cabinet',
+    roomHint: 'living',
+    dimensions: { width: 0.6, depth: 0.2, height: 0.75 },
+    mount: 'wall',
+    elevation: 1.2,
+    sizeLimits: { width: SHORT, depth: [0.1, 0.35], height: [0.25, 2] },
+    options: [boards],
+    swatches: WOODS,
+    generatorKey: 'wall_shelf_multi',
+    descriptionZh: `幾塊短層板上下排開，善用窄牆的高度，層數可選。${FIXING}`,
+    tags: [SHELF_CABINET_TAG, '掛牆', '短身', '多層'],
+  }),
+  define({
+    id: 'wall-shelf-staggered',
+    nameZh: '錯落短身掛牆層板',
+    nameEn: 'Staggered Short Shelves',
+    category: 'cabinet',
+    roomHint: 'living',
+    dimensions: { width: 1.1, depth: 0.2, height: 0.75 },
+    mount: 'wall',
+    elevation: 1.2,
+    sizeLimits: { width: [0.5, 1.8], depth: [0.1, 0.35], height: [0.25, 2] },
+    options: [boards],
+    swatches: WOODS,
+    generatorKey: 'wall_shelf_staggered',
+    descriptionZh: `短層板一左一右錯開，層數可選，適合做擺設牆。闊度指左右兩端的總闊度。${FIXING}`,
+    tags: [SHELF_CABINET_TAG, '掛牆', '短身', '錯落', '多層'],
+  }),
+  define({
+    id: 'wall-cabinet-short',
+    nameZh: '短身掛牆層板櫃',
+    nameEn: 'Short Open Wall Cabinet',
+    category: 'cabinet',
+    roomHint: 'living',
+    dimensions: { width: 0.5, depth: 0.25, height: 0.5 },
+    mount: 'wall',
+    elevation: 1.3,
+    sizeLimits: { width: SHORT, depth: [0.15, 0.4], height: [0.2, 1.5] },
+    options: [shelves(0, 5, 1, (b) => b.height - JOINERY.board * 2)],
+    swatches: WOODS,
+    generatorKey: 'wall_cabinet_open',
+    descriptionZh: `細細個的開放格仔櫃，拉高就變窄身直櫃，層數可選。${FIXING}`,
+    tags: [SHELF_CABINET_TAG, '掛牆', '短身', '開放'],
   }),
   define({
     id: 'shelf-cabinet-metal',
