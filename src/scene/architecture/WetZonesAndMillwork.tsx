@@ -43,6 +43,76 @@ const BathTiles: React.FC = () => {
   );
 };
 
+/** Outline of the shower on the official plan: NE corner of the bathroom, with one corner cut off */
+const SHOWER_OUTLINE = [
+  [3.614, 0.012],
+  [3.614, 0.615],
+  [3.88, 0.89],
+  [4.421, 0.89],
+] as const;
+const SHOWER_GLASS_H = 2.08;
+
+/** Glass shower cubicle, with the rain shower on the east wall */
+const ShowerCubicle: React.FC = () => (
+  <group name="bath-shower-cubicle">
+    {SHOWER_OUTLINE.slice(1).map(([x1, z1], i) => {
+      const [x0, z0] = SHOWER_OUTLINE[i];
+      const length = Math.hypot(x1 - x0, z1 - z0);
+      return (
+        <group
+          key={i}
+          position={[(x0 + x1) / 2, 0, (z0 + z1) / 2]}
+          rotation={[0, -Math.atan2(z1 - z0, x1 - x0), 0]}
+        >
+          <mesh position={[0, 0.025, 0]} receiveShadow>
+            <boxGeometry args={[length + 0.015, 0.05, 0.045]} />
+            <meshStandardMaterial color="#DDD6CC" roughness={0.45} />
+          </mesh>
+          <mesh position={[0, 0.05 + SHOWER_GLASS_H / 2, 0]} userData={{ showerGlass: true }}>
+            <boxGeometry args={[length - 0.01, SHOWER_GLASS_H, 0.012]} />
+            <meshPhysicalMaterial
+              color="#F4F8F7"
+              transparent
+              opacity={0.28}
+              roughness={0.06}
+              metalness={0.05}
+              depthWrite={false}
+            />
+          </mesh>
+          <mesh position={[0, 0.06 + SHOWER_GLASS_H, 0]}>
+            <boxGeometry args={[length + 0.008, 0.018, 0.02]} />
+            <meshStandardMaterial color="#C8B296" roughness={0.28} metalness={0.72} />
+          </mesh>
+          {/* The cut corner is the door */}
+          {i === 1 && (
+            <mesh position={[length / 2 - 0.06, 1.05, 0.02]}>
+              <boxGeometry args={[0.014, 0.3, 0.018]} />
+              <meshStandardMaterial color="#C8B296" roughness={0.25} metalness={0.78} />
+            </mesh>
+          )}
+        </group>
+      );
+    })}
+    {/* Floor drain, riser, arm and shower head */}
+    <mesh position={[4.24, 0.008, 0.45]}>
+      <boxGeometry args={[0.07, 0.006, 0.62]} />
+      <meshStandardMaterial color="#B4AFA8" roughness={0.3} metalness={0.75} />
+    </mesh>
+    {(
+      [
+        { at: [4.39, 1.56, 0.44], args: [0.01, 0.01, 1.15, 10], turn: 0 },
+        { at: [4.24, 2.12, 0.44], args: [0.01, 0.01, 0.3, 10], turn: Math.PI / 2 },
+        { at: [4.12, 2.09, 0.44], args: [0.11, 0.11, 0.016, 20], turn: 0 },
+      ] as const
+    ).map(({ at, args, turn }, i) => (
+      <mesh key={i} position={[at[0], at[1], at[2]]} rotation={[0, 0, turn]}>
+        <cylinderGeometry args={[args[0], args[1], args[2], args[3]]} />
+        <meshStandardMaterial color="#C8B296" roughness={0.25} metalness={0.78} />
+      </mesh>
+    ))}
+  </group>
+);
+
 export const WetZonesAndMillwork: React.FC = () => {
   const cameraMode = useModelStore((s) => s.cameraMode);
   const showCutawayWalls = useModelStore((s) => s.showCutawayWalls);
@@ -307,62 +377,10 @@ export const WetZonesAndMillwork: React.FC = () => {
         {/* Warm ceramic wall tile linings strictly inside bathroom faces */}
         <BathTiles />
 
-        {/* Walk-in Frameless Glass Shower Cubicle (NW: X = 2.97..3.84, Z = 0.01..0.88) */}
-        <group name="bath-shower-cubicle">
-          <mesh position={[3.41, 0.025, 0.89]} receiveShadow>
-            <boxGeometry args={[0.88, 0.05, 0.045]} />
-            <meshStandardMaterial color="#DDD6CC" roughness={0.45} />
-          </mesh>
-          <mesh position={[3.85, 0.025, 0.45]} receiveShadow>
-            <boxGeometry args={[0.045, 0.05, 0.9]} />
-            <meshStandardMaterial color="#DDD6CC" roughness={0.45} />
-          </mesh>
-          <mesh position={[3.14, 0.008, 0.45]}>
-            <boxGeometry args={[0.07, 0.006, 0.62]} />
-            <meshStandardMaterial color="#B4AFA8" roughness={0.3} metalness={0.75} />
-          </mesh>
-          <mesh position={[3.85, 1.08, 0.45]} userData={{ showerGlass: true }}>
-            <boxGeometry args={[0.012, 2.08, 0.86]} />
-            <meshPhysicalMaterial
-              color="#F4F8F7"
-              transparent
-              opacity={0.28}
-              roughness={0.06}
-              metalness={0.05}
-              depthWrite={false}
-            />
-          </mesh>
-          <mesh position={[3.28, 1.08, 0.88]} userData={{ showerGlass: true }}>
-            <boxGeometry args={[0.62, 2.08, 0.012]} />
-            <meshPhysicalMaterial
-              color="#F4F8F7"
-              transparent
-              opacity={0.28}
-              roughness={0.06}
-              metalness={0.05}
-              depthWrite={false}
-            />
-          </mesh>
-          <mesh position={[3.41, 2.12, 0.88]}>
-            <boxGeometry args={[0.89, 0.018, 0.02]} />
-            <meshStandardMaterial color="#C8B296" roughness={0.28} metalness={0.72} />
-          </mesh>
-          <mesh position={[3.01, 1.56, 0.44]}>
-            <cylinderGeometry args={[0.01, 0.01, 1.15, 10]} />
-            <meshStandardMaterial color="#C8B296" roughness={0.25} metalness={0.78} />
-          </mesh>
-          <mesh position={[3.16, 2.12, 0.44]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.01, 0.01, 0.3, 10]} />
-            <meshStandardMaterial color="#C8B296" roughness={0.25} metalness={0.78} />
-          </mesh>
-          <mesh position={[3.28, 2.09, 0.44]}>
-            <cylinderGeometry args={[0.11, 0.11, 0.016, 20]} />
-            <meshStandardMaterial color="#C8B296" roughness={0.25} metalness={0.78} />
-          </mesh>
-        </group>
+        <ShowerCubicle />
 
-        {/* Modern Minimalist Ceramic Toilet (NE corner: X = 4.16, Z = 0.04..0.64) */}
-        <group position={[4.16, 0, 0.34]}>
+        {/* Ceramic toilet under window W4, where the official plan has it */}
+        <group position={[3.288, 0, 0.36]}>
           <RoundedBox args={[0.38, 0.78, 0.18]} radius={0.025} smoothness={3} position={[0, 0.39, -0.22]} castShadow>
             <meshStandardMaterial color="#F8F6F2" roughness={0.18} />
           </RoundedBox>
@@ -379,7 +397,7 @@ export const WetZonesAndMillwork: React.FC = () => {
         </group>
 
         {/* Floating Matte-Cream Vanity + Vessel Basin + Warm Backlit Round Mirror */}
-        <group position={[3.19, 0, 1.45]}>
+        <group position={[3.19, 0, 1.54]}>
           <RoundedBox args={[0.42, 0.44, 0.76]} radius={0.014} smoothness={2} position={[0, 0.58, 0]} castShadow receiveShadow>
             <meshStandardMaterial color={cabCream} roughness={0.4} />
           </RoundedBox>

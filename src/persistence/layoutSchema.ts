@@ -2,6 +2,7 @@ import {
   DEFAULT_CATALOG_ITEMS,
   DEFAULT_PLUGINS,
   FRAMING_PLAN,
+  INITIAL_FURNITURE,
   INITIAL_INTERIOR,
 } from '../store/useModelStore';
 import { TV_WALL_FURNITURE } from '../data/tvWall';
@@ -276,6 +277,30 @@ function parseInstance(
   return { ...inst, position: [x, top - height, z] };
 }
 
+/** Default places beside window W3 before version 3, when the window was drawn 70 mm too far east */
+const PLACES_BEFORE_W3_MOVED = [
+  { instanceId: 'inst-master-ceiling-wardrobe', x: 0.85, z: 0.27, width: undefined },
+  { instanceId: 'inst-master-desk-cabinet', x: 2.483, z: 0.196, width: 0.75 },
+];
+
+/** Cabinets the user never touched move along with the corrected window; all others stay. */
+function followWindowW3(inst: FurnitureInstance): FurnitureInstance {
+  const old = PLACES_BEFORE_W3_MOVED.find((p) => p.instanceId === inst.instanceId);
+  const now = INITIAL_FURNITURE.find((f) => f.instanceId === inst.instanceId);
+  const untouched =
+    old &&
+    now?.catalogId === inst.catalogId &&
+    Math.abs(inst.position[0] - old.x) < 0.001 &&
+    Math.abs(inst.position[2] - old.z) < 0.001 &&
+    inst.size?.width === old.width;
+  if (!untouched) return inst;
+  return {
+    ...inst,
+    position: [now.position[0], inst.position[1], now.position[2]],
+    ...(now.size ? { size: { ...inst.size, ...now.size } } : {}),
+  };
+}
+
 function uniqueBy<T>(values: T[], key: (value: T) => string): T[] {
   return [...new Map(values.map((v) => [key(v), v])).values()];
 }
@@ -318,7 +343,8 @@ export function parseLayout(raw: unknown): ParseResult {
     raw.furniture
       .slice(0, MAX_FURNITURE)
       .map((f) => parseInstance(f, itemsById, plan))
-      .filter(notNull),
+      .filter(notNull)
+      .map((f) => (version < 3 ? followWindowW3(f) : f)),
     (f) => f.instanceId
   );
   if (raw.furniture.length > 0 && furniture.length === 0) {
