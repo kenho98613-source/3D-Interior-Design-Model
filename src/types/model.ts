@@ -326,6 +326,8 @@ export interface UserCameraState {
   pitch: number;
   mode: CameraMode;
   fps: number;
+  /** Live horizontal field of view (degrees), set once the camera loop runs */
+  horizontalFov?: number;
 }
 
 export interface LockedElementNotice {

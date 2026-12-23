@@ -14,6 +14,19 @@ const VIEWBOX_MIN_Z = -1.62;
 const VIEWBOX_W = 7.46;
 const VIEWBOX_H = 6.56;
 
+const CONE_RADIUS = 1.78;
+const DEFAULT_CONE_FOV = 62;
+
+/** SVG wedge for the camera cone, pointing up (-Z) from the origin */
+function getFovConePath(fovDeg: number): string {
+  const half = (Math.round(fovDeg) * Math.PI) / 360;
+  const x = (CONE_RADIUS * Math.sin(half)).toFixed(2);
+  const y = (-CONE_RADIUS * Math.cos(half)).toFixed(2);
+  return `M 0 0 L -${x} ${y} A ${CONE_RADIUS} ${CONE_RADIUS} 0 0 1 ${x} ${y} Z`;
+}
+
+const DEFAULT_CONE_PATH = getFovConePath(DEFAULT_CONE_FOV);
+
 const ROOM_SHORT_LABEL: Record<RoomId, string> = {
   living: '客廳',
   master: '主人房',
@@ -80,6 +93,7 @@ export const MiniMap2D: React.FC = () => {
   useEffect(() => {
     if (collapsed) return;
     let rafId = 0;
+    let lastConePath = '';
 
     const tick = () => {
       const group = poseGroupRef.current;
@@ -118,6 +132,13 @@ export const MiniMap2D: React.FC = () => {
 
         if (fovConeRef.current) {
           fovConeRef.current.style.opacity = pose.mode === '2d' ? '0.28' : '0.88';
+          const conePath = getFovConePath(
+            pose.mode === 'fp' && pose.horizontalFov ? pose.horizontalFov : DEFAULT_CONE_FOV
+          );
+          if (conePath !== lastConePath) {
+            lastConePath = conePath;
+            fovConeRef.current.setAttribute('d', conePath);
+          }
         }
       }
       rafId = requestAnimationFrame(tick);
@@ -639,10 +660,10 @@ export const MiniMap2D: React.FC = () => {
                 transform={`translate(${cameraPoseRef.current.x}, ${cameraPoseRef.current.z}) rotate(${(-cameraPoseRef.current.yaw * 180) / Math.PI})`}
                 className="pointer-events-none"
               >
-                {/* Warm Amber ~62° Directional FOV Cone pointing toward -Z (SVG up) */}
+                {/* Warm Amber Directional FOV Cone (live lens width in First-Person) pointing toward -Z (SVG up) */}
                 <path
                   ref={fovConeRef}
-                  d="M 0 0 L -0.92 -1.52 A 1.78 1.78 0 0 1 0.92 -1.52 Z"
+                  d={DEFAULT_CONE_PATH}
                   fill="url(#minimapFovGrad)"
                 />
                 {/* Player / Camera Position Dot */}

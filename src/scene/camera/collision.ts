@@ -21,8 +21,27 @@ export const FP_MAX_PITCH = THREE.MathUtils.degToRad(55);
 export const CAMERA_FOV = {
   '3d': 45,
   '2d': 30,
-  fp: 62,
+  fp: 75,
 } as const;
+
+/** Zoom button range and step for the First-Person lens (degrees) */
+export const FP_FOV_MIN = 50;
+export const FP_FOV_MAX = 90;
+export const FP_FOV_STEP = 5;
+
+/** Largest widening applied to the First-Person lens on portrait screens */
+const FP_PORTRAIT_MAX_BOOST = 1.45;
+
+/**
+ * Vertical FOV that shows the First-Person lens on a viewport of the given aspect.
+ * `PerspectiveCamera.fov` is vertical, so a portrait phone would otherwise see only a
+ * narrow horizontal slice of the room; portrait screens get a taller FOV to compensate.
+ */
+export function getFpVerticalFov(lensFov: number, aspect: number): number {
+  const boost = THREE.MathUtils.clamp(1 / aspect, 1, FP_PORTRAIT_MAX_BOOST);
+  const halfTan = Math.tan(THREE.MathUtils.degToRad(lensFov) / 2) * boost;
+  return THREE.MathUtils.radToDeg(2 * Math.atan(halfTan));
+}
 
 /** Default 3D Perspective hero camera anchored cleanly on Flat 304's true center origin */
 export const DEFAULT_3D_POSE = {
