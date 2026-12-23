@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -24,18 +24,19 @@ import {
   closeWallGaps,
   endGaps,
   JAMB_M,
-  MAX_DOOR_M,
+  maxDoorWidth,
   MIN_DOOR_M,
   moveWall,
   removePart,
   setDoor,
+  setDoorWidth,
   setFixedDoorLeaf,
   setWallKind,
   sideClearances,
   turnWall,
 } from '../interior/edit';
 import { doorFrame, HALL, spanOf, thicknessOf } from '../interior/geometry';
-import { doorIssues, endNames, footprintsOf, shortDoorName, wallIssues } from '../interior/issues';
+import { doorIssues, footprintsOf, shortDoorName, wallIssues } from '../interior/issues';
 import { partitionDoorId } from '../interior/livePlan';
 import {
   INITIAL_INTERIOR,
@@ -44,6 +45,7 @@ import {
 } from '../store/useModelStore';
 import type { DoorLeaf, DoorOpening, InteriorLayout, PartitionWall } from '../types/model';
 import { SizeRow } from './SizeControls';
+import { useViewEnds, type ViewEnd } from './useViewEnds';
 
 const toMm = (m: number) => Math.round(m * 1000);
 const fmt = (m: number) => toMm(m).toLocaleString('en-US');
@@ -51,6 +53,13 @@ const fmt = (m: number) => toMm(m).toLocaleString('en-US');
 const CARD = 'rounded-xl border border-[#E6DDD1] bg-white/85 p-2.5';
 const BUTTON =
   'flex items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD1] bg-white/90 px-2 py-2 text-[11px] font-semibold text-cream-espresso transition hover:border-cream-caramel hover:bg-[#FCF8F2] disabled:cursor-not-allowed disabled:opacity-45';
+
+const ARROWS = { left: ArrowLeft, right: ArrowRight, up: ArrowUp, down: ArrowDown };
+
+const Arrow: React.FC<{ to: ViewEnd; className: string }> = ({ to, className }) => {
+  const Icon = ARROWS[to.arrow];
+  return <Icon className={className} />;
+};
 
 /** Apply an edit as one undo step */
 const commit = (edit: (interior: InteriorLayout) => InteriorLayout) => {
@@ -190,17 +199,18 @@ const WallPanel: React.FC<{ wall: PartitionWall }> = ({ wall }) => {
   const [min, max] = axis === 'x' ? [HALL.minZ, HALL.maxZ] : [HALL.minX, HALL.maxX];
   const { low, high } = sideClearances(interior, wall);
   const gaps = endGaps(interior, wall);
-  const names = endNames(axis);
+  const view = useViewEnds();
+  const names = view(axis);
+  const sides = view(axis === 'x' ? 'z' : 'x');
   const corners = (['start', 'end'] as const).flatMap((end) => {
     const made = gaps[end] > 0.004 ? addReturnWall(interior, wall.id, end) : null;
     return made ? [{ end, made }] : [];
   });
-  const [LowIcon, HighIcon] = axis === 'x' ? [ArrowUp, ArrowDown] : [ArrowLeft, ArrowRight];
 
   return (
     <div className="space-y-3">
       <Header title={wall.label} note={`長 ${fmt(to - from)} mm · 厚 ${fmt(half * 2)} mm`} />
-      <Issues items={wallIssues(interior, wall, footprints)} />
+      <Issues items={wallIssues(interior, wall, footprints, { start: names.start.name, end: names.end.name })} />
 
       <section className={CARD} aria-label="牆身位置">
         <SizeRow
@@ -210,16 +220,17 @@ const WallPanel: React.FC<{ wall: PartitionWall }> = ({ wall }) => {
           minMm={toMm(min + half)}
           maxMm={toMm(max - half)}
           disabled={false}
+          mirrored={sides.mirrored}
           onChange={(mm) => gesture.change((i) => moveWall(i, wall.id, mm / 1000))}
           onGestureEnd={gesture.end}
         />
         <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-cream-taupe">
           <span className="flex items-center gap-1">
-            <LowIcon className="h-3 w-3 text-cream-caramel" />
+            <Arrow to={sides.start} className="h-3 w-3 text-cream-caramel" />
             淨 <b className="font-mono text-cream-espresso">{fmt(low)}</b> mm
           </span>
           <span className="flex items-center gap-1">
-            <HighIcon className="h-3 w-3 text-cream-caramel" />
+            <Arrow to={sides.end} className="h-3 w-3 text-cream-caramel" />
             淨 <b className="font-mono text-cream-espresso">{fmt(high)}</b> mm
           </span>
         </div>
@@ -285,7 +296,7 @@ const WallPanel: React.FC<{ wall: PartitionWall }> = ({ wall }) => {
             onClick={() => commit(() => made.interior)}
           >
             <CornerDownRight className="h-3.5 w-3.5 text-cream-caramel" />
-            {names[end]}補一幅短牆封口
+            {names[end].name}補一幅短牆封口
           </button>
         ))}
       </div>
@@ -346,6 +357,14 @@ const DoorPanel: React.FC<{ door: DoorOpening; leaf: DoorLeaf; wall: PartitionWa
   const plan = usePlan();
   const footprints = useFootprints();
   const gesture = useGesture();
+  const view = useViewEnds();
+  // A door in a corner most likely has to stay in that corner
+  const [fixedEdge, setFixedEdge] = useState<'start' | 'end'>(() => {
+    if (!wall?.door) return 'start';
+    const { from, to } = spanOf(wall);
+    const { offset, width } = wall.door;
+    return offset <= to - from - offset - width ? 'start' : 'end';
+  });
   const { motion } = doorStyleOf(leaf.style);
   const { centre, normal, along } = doorFrame(door);
   const horizontal = along[1] === 0;
@@ -361,11 +380,11 @@ const DoorPanel: React.FC<{ door: DoorOpening; leaf: DoorLeaf; wall: PartitionWa
   const [one, two] = [roomOn(1), roomOn(-1)];
   const sideName = (side: 1 | -1) => {
     if (one.id !== two.id) return (side === 1 ? one : two).name;
-    if (horizontal) return side === 1 ? '下邊' : '上邊';
-    return side === 1 ? '左邊' : '右邊';
+    const across = view(horizontal ? 'z' : 'x');
+    return ((side === 1) === horizontal ? across.end : across.start).name;
   };
-  const ends = endNames(horizontal ? 'x' : 'z');
-  const [StartIcon, EndIcon] = horizontal ? [ArrowLeft, ArrowRight] : [ArrowUp, ArrowDown];
+  const ends = view(horizontal ? 'x' : 'z');
+  const inViewOrder = ends.mirrored ? (['end', 'start'] as const) : (['start', 'end'] as const);
   const wallLength = wall ? spanOf(wall).to - spanOf(wall).from : 0;
 
   return (
@@ -380,17 +399,15 @@ const DoorPanel: React.FC<{ door: DoorOpening; leaf: DoorLeaf; wall: PartitionWa
         <section className={`${CARD} space-y-2`} aria-label="開門方向">
           <div>
             <h4 className="mb-1.5 text-[11px] font-semibold text-cream-espresso">
-              {motion === 'hinged' ? '門鉸位置' : '門趟向'}（以平面圖計）
+              {motion === 'hinged' ? '門鉸位置' : '門趟向'}（以而家畫面計）
             </h4>
             <div className="flex gap-1.5">
-              <Choice active={leaf.hinge === 'start'} onClick={() => setLeaf({ hinge: 'start' })}>
-                <StartIcon className="h-3 w-3" />
-                {ends.start}
-              </Choice>
-              <Choice active={leaf.hinge === 'end'} onClick={() => setLeaf({ hinge: 'end' })}>
-                <EndIcon className="h-3 w-3" />
-                {ends.end}
-              </Choice>
+              {inViewOrder.map((end) => (
+                <Choice key={end} active={leaf.hinge === end} onClick={() => setLeaf({ hinge: end })}>
+                  <Arrow to={ends[end]} className="h-3 w-3" />
+                  {ends[end].name}
+                </Choice>
+              ))}
             </div>
           </div>
           <div>
@@ -412,11 +429,12 @@ const DoorPanel: React.FC<{ door: DoorOpening; leaf: DoorLeaf; wall: PartitionWa
         <section className={`${CARD} space-y-2`} aria-label="門的位置及闊度">
           <SizeRow
             key={`${door.id}-offset`}
-            label={`離牆身${ends.start}`}
+            label={`門位置（離牆身${ends.start.name}）`}
             valueMm={toMm(wall.door.offset)}
             minMm={toMm(JAMB_M)}
             maxMm={toMm(wallLength - JAMB_M - wall.door.width)}
             disabled={false}
+            mirrored={ends.mirrored}
             onChange={(mm) => gesture.change((i) => setDoor(i, wall.id, { offset: mm / 1000 }))}
             onGestureEnd={gesture.end}
           />
@@ -425,11 +443,24 @@ const DoorPanel: React.FC<{ door: DoorOpening; leaf: DoorLeaf; wall: PartitionWa
             label="門洞闊度"
             valueMm={toMm(wall.door.width)}
             minMm={toMm(MIN_DOOR_M)}
-            maxMm={toMm(Math.min(MAX_DOOR_M, wallLength - 2 * JAMB_M))}
+            maxMm={toMm(maxDoorWidth(wall, fixedEdge))}
             disabled={false}
-            onChange={(mm) => gesture.change((i) => setDoor(i, wall.id, { width: mm / 1000 }))}
+            // The thumb moves with the edge that moves
+            mirrored={ends.mirrored !== (fixedEdge === 'end')}
+            onChange={(mm) => gesture.change((i) => setDoorWidth(i, wall.id, mm / 1000, fixedEdge))}
             onGestureEnd={gesture.end}
           />
+          <div className="flex items-center gap-1.5">
+            <span className="shrink-0 text-[10.5px] text-cream-taupe">改闊度時固定</span>
+            {inViewOrder.map((end) => (
+              <Choice key={end} active={fixedEdge === end} onClick={() => setFixedEdge(end)}>
+                {ends[end].name}
+              </Choice>
+            ))}
+          </div>
+          <p className="text-[10.5px] leading-relaxed text-cream-taupe">
+            可以直接喺畫面拖門中間移位，或者拖門邊圓點改闊度，另一邊唔會郁。
+          </p>
         </section>
       ) : (
         <p className="flex gap-1.5 rounded-xl bg-[#F4EFE6] p-2.5 text-[10.5px] leading-relaxed text-cream-taupe">
