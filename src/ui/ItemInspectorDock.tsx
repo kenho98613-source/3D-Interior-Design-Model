@@ -19,10 +19,11 @@ import {
   FRAMING_PLAN,
   useModelStore,
 } from '../store/useModelStore';
-import { sizedItem } from '../furniture/placement';
+import { bodyDimensionsOf, reachOf } from '../furniture/placement';
 import type { FurnitureCategory, RoomId } from '../types/model';
 import { FurnitureThumbnailSvg } from './FurnitureThumbnailSvg';
 import { InteriorListCard, InteriorPartPanel, usePartTitle } from './InteriorPanel';
+import { OptionControls } from './OptionControls';
 import { SizeControls } from './SizeControls';
 import { answerMm } from '../scene/measure/format';
 import { MeasurePanel } from './MeasurePanel';
@@ -38,9 +39,9 @@ const CATEGORY_LABEL_ZH: Record<FurnitureCategory, string> = {
   desk: '電腦台／書枱',
   vanity: '無腳梳妝台',
   chair: '座椅／梳妝凳',
-  dining: '餐枱',
+  dining: '餐枱／飯桌櫃',
   helper: '工人區',
-  cabinet: '玄關櫃／展示櫃',
+  cabinet: '玄關櫃／展示櫃／層板櫃',
   lighting: '燈飾',
   decor: '裝飾／綠植',
   coffee_table: '茶几',
@@ -194,7 +195,8 @@ export const ItemInspectorDock: React.FC = () => {
     // -----------------------------------------------------------------------
     if (selectedInstance && selectedCatalog) {
       const rotDeg = normalizeDeg(selectedInstance.rotationY);
-      const dims = sizedItem(selectedCatalog, selectedInstance).dimensions;
+      const dims = bodyDimensionsOf(selectedCatalog, selectedInstance);
+      const reach = reachOf(selectedCatalog, selectedInstance);
 
       return (
         <div className="space-y-3">
@@ -226,9 +228,15 @@ export const ItemInspectorDock: React.FC = () => {
                 {formatMm(dims.width)} × {formatMm(dims.depth)} ×{' '}
                 {formatMm(dims.height)} mm
               </p>
+              {reach > 0 && (
+                <p className="font-mono text-[10.5px] tabular-nums text-cream-caramel">
+                  連枱面深 {formatMm(dims.depth + reach)} mm
+                </p>
+              )}
             </div>
           </div>
 
+          <OptionControls instance={selectedInstance} />
           <SizeControls instance={selectedInstance} item={selectedCatalog} />
 
           {/* Non-Blocking Hint */}
@@ -665,7 +673,7 @@ export const ItemInspectorDock: React.FC = () => {
                   <span className="ml-1.5 font-mono text-[10.5px] text-cream-taupe">
                     {(['width', 'depth', 'height'] as const)
                       .map((axis) =>
-                        formatMm(sizedItem(selectedCatalog, selectedInstance).dimensions[axis])
+                        formatMm(bodyDimensionsOf(selectedCatalog, selectedInstance)[axis])
                       )
                       .join('×')}{' '}
                     mm

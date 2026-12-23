@@ -430,6 +430,13 @@ export const MiniMap2D: React.FC = () => {
                         strokeWidth={isSelected ? 0.08 : 0.035}
                       />
                     )}
+                    {item.reach ? (
+                      <path
+                        d={`M${-w / 2} ${d / 2 - item.reach} H${w / 2}`}
+                        stroke="#6E5C4D"
+                        strokeWidth={0.035}
+                      />
+                    ) : null}
                   </g>
                 );
               })}

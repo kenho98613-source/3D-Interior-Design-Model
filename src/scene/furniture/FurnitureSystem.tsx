@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { dimensionsOf, settle } from '../../furniture/placement';
+import { dimensionsOf, settle, sizedItem } from '../../furniture/placement';
 import { currentPlan, useModelStore } from '../../store/useModelStore';
 import type { FurnitureCatalogItem, FurnitureInstance } from '../../types/model';
 import { ProceduralFurnitureMesh } from './ProceduralFurnitureMesh';
@@ -36,9 +36,11 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
 }) => {
   // Same object until the size really changes, so that moving a piece does not rebuild its model
   const { width, depth, height } = dimensionsOf(catalogItem, instance);
+  const { options } = instance;
   const item = useMemo(
-    () => ({ ...catalogItem, dimensions: { width, depth, height } }),
-    [catalogItem, width, depth, height]
+    () => ({ ...sizedItem(catalogItem, instance), dimensions: { width, depth, height } }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `instance` also changes on every move
+    [catalogItem, width, depth, height, options]
   );
 
   const { camera, gl } = useThree();

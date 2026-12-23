@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { dimensionsOf, sizeLimitsOf } from '../furniture/placement';
+import { bodyDimensionsOf, sizeLimitsOf } from '../furniture/placement';
 import { useModelStore } from '../store/useModelStore';
 import type {
   FurnitureCatalogItem,
@@ -116,7 +116,7 @@ export const SizeControls: React.FC<{
 
   const limits = sizeLimitsOf(item);
   if (!limits) return null;
-  const dims = dimensionsOf(item, instance);
+  const dims = bodyDimensionsOf(item, instance);
   const locked = instance.locked === true;
 
   const change = (axis: keyof FurnitureDimensions, mm: number) => {
@@ -179,7 +179,7 @@ export const SizeControls: React.FC<{
         <p className="mt-2 text-[10.5px] leading-relaxed text-cream-taupe">
           {item.mount === 'ceiling'
             ? '櫃頂永遠緊貼天花，改高度只會改變櫃底離地高度。'
-            : '貼地到頂衣櫃，高度永遠跟天花高度。'}
+            : '貼地到頂，高度永遠跟天花高度。'}
         </p>
       )}
     </section>

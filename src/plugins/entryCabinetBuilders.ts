@@ -20,7 +20,7 @@ const lathe = (points: [number, number][]) =>
 const carcass = (hex: string) => makeMat(shadeHex(hex, -0.04), 0.5);
 
 /** Things to display; `at` is the middle of the underside. */
-const decor = {
+export const decor = {
   vase(g: THREE.Group, [x, y, z]: Vec3, scale = 1) {
     const v = new THREE.Group();
     addMesh(

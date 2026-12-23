@@ -8,8 +8,11 @@ import type {
 } from '../types/model';
 import { BUILTIN_PROCEDURAL_BUILDERS } from './proceduralBuilders';
 import { BUILT_IN_ITEM_BUILDERS } from './builtInItemBuilders';
+import { DESK_UNIT_BUILDERS } from './deskUnitBuilders';
 import { ENTRY_CABINET_BUILDERS } from './entryCabinetBuilders';
 import { EXPANDED_PROCEDURAL_BUILDERS } from './expandedBuilders';
+import { SHELF_CABINET_BUILDERS } from './shelfCabinetBuilders';
+import { TABLE_CABINET_BUILDERS } from './tableCabinetBuilders';
 import { TV_WALL_BUILDERS } from './tvWallBuilders';
 
 /**
@@ -56,6 +59,9 @@ for (const [key, builder] of Object.entries({
   ...BUILT_IN_ITEM_BUILDERS,
   ...TV_WALL_BUILDERS,
   ...ENTRY_CABINET_BUILDERS,
+  ...TABLE_CABINET_BUILDERS,
+  ...SHELF_CABINET_BUILDERS,
+  ...DESK_UNIT_BUILDERS,
 })) {
   builderRegistry.set(key, builder);
 }

@@ -2,10 +2,11 @@ import { create } from 'zustand';
 import { BUILT_IN_CATALOG_ITEMS } from '../data/builtInCatalog';
 import { INITIAL_FURNITURE } from '../data/defaultLayout';
 import { INITIAL_INTERIOR } from '../data/defaultInterior';
+import { JOINERY_CATALOG_ITEMS } from '../data/joineryCatalog';
 import { FRAMING_PLAN, SURVEY } from '../data/plan';
 import { STORAGE_CATALOG_ITEMS } from '../data/storageCatalog';
 import { alignToCabinets } from '../furniture/magnet';
-import { FLOATING_TV_BASE_Y, resized, settle } from '../furniture/placement';
+import { FLOATING_TV_BASE_Y, resized, settle, withOption } from '../furniture/placement';
 import { planFor, type LivePlan } from '../interior/livePlan';
 import type {
   CameraMode,
@@ -132,6 +133,17 @@ export const DEFAULT_PLUGINS: FurniturePlugin[] = [
     enabled: true,
     categories: ['cabinet', 'wardrobe', 'decor'],
     descriptionZh: '電視牆長吊櫃、左右玻璃展示櫃及木格柵背板，另有六款兼顧擺設與收納的玄關櫃，全部可移動及調校尺寸。',
+  },
+  {
+    id: 'plugin-joinery',
+    name: 'Table Cabinets, Shelving & Desk Units',
+    nameZh: '飯桌櫃、層板櫃及書台櫃插件包',
+    version: '1.0.0',
+    author: 'Ko Hei 304 Swarm Studio',
+    sourceType: 'procedural',
+    enabled: true,
+    categories: ['dining', 'cabinet', 'desk'],
+    descriptionZh: '可收起及伸縮的飯桌連櫃、可選層數的層板櫃，以及頂櫃連書台，分到天花及半身款式。',
   },
   {
     id: 'custom-glb-loader',
@@ -970,6 +982,7 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
 
   ...BUILT_IN_CATALOG_ITEMS,
   ...STORAGE_CATALOG_ITEMS,
+  ...JOINERY_CATALOG_ITEMS,
 ];
 
 /** Height off the floor that a newly placed piece starts at. */
@@ -1116,6 +1129,8 @@ interface ModelStoreState {
     patch: Partial<FurnitureDimensions> | null,
     commitHistory?: boolean
   ) => void;
+  /** Change an option such as the number of shelves, or open and close a table */
+  setFurnitureOption: (instanceId: string, optionId: string, value: number) => void;
   updateFurnitureColor: (instanceId: string, colorHex: string) => void;
   removeFurniture: (instanceId: string) => void;
   commitHistorySnapshot: () => void;
@@ -1419,6 +1434,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
         catalogId: newCatalogId,
         colorHex: newItem.defaultColor,
         size: undefined,
+        options: undefined,
         position: [target.position[0], baseYOf(newItem), target.position[2]],
       },
       newItem,
@@ -1514,6 +1530,27 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
           }
         : {}),
       furniture: state.furniture.map((f) => (f.instanceId === instanceId ? resizedInst : f)),
+    });
+  },
+
+  setFurnitureOption: (instanceId, optionId, value) => {
+    const state = get();
+    const target = state.furniture.find((f) => f.instanceId === instanceId);
+    if (!target || target.locked) return;
+    const item = state.catalogItems.find((c) => c.id === target.catalogId);
+    if (!item) return;
+
+    const plan = planFor(state.interior);
+    const next = withOption(target, item, plan, optionId, value);
+    if (!next) {
+      state.notifyLockedElement(instanceId, item.nameZh, '前面未夠位打開枱面。請先移開櫃身或轉方向，或者揀短一級。');
+      return;
+    }
+    const changed = { ...next, roomId: plan.roomAt(next.position[0], next.position[2]) };
+    set({
+      historyPast: historyWith(state),
+      historyFuture: [],
+      furniture: state.furniture.map((f) => (f.instanceId === instanceId ? changed : f)),
     });
   },
 

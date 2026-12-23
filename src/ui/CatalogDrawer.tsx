@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { LoftHeadroomNotice } from './SurveyStatusCard';
 import { FRAMING_PLAN, useModelStore } from '../store/useModelStore';
+import { DESK_UNIT_TAG, SHELF_CABINET_TAG, TABLE_CABINET_TAG } from '../data/joineryCatalog';
 import { TV_WALL_TAG } from '../data/storageCatalog';
 import { persistGlbFile } from '../persistence/layoutPersistence';
 import type {
@@ -31,12 +32,18 @@ type CatalogFilterId =
   | 'living_tables'
   | 'tv'
   | 'cabinet'
+  | 'table_cabinet'
+  | 'shelf_cabinet'
+  | 'desk_unit'
   | 'appliance'
   | 'helper'
   | 'lighting_decor';
 
 const CATALOG_FILTERS: { id: CatalogFilterId; label: string }[] = [
   { id: 'all', label: '全部' },
+  { id: 'table_cabinet', label: '飯桌櫃' },
+  { id: 'shelf_cabinet', label: '層板櫃' },
+  { id: 'desk_unit', label: '書台櫃' },
   { id: 'sofa', label: 'L型/梳化' },
   { id: 'wardrobe', label: '衣櫃/吊櫃' },
   { id: 'vanity_pc', label: '梳妝/電腦台' },
@@ -48,6 +55,13 @@ const CATALOG_FILTERS: { id: CatalogFilterId; label: string }[] = [
   { id: 'helper', label: '工人區' },
   { id: 'lighting_decor', label: '燈飾裝飾' },
 ];
+
+/** Filters that show everything with one tag */
+const TAG_OF_FILTER: Partial<Record<CatalogFilterId, string>> = {
+  table_cabinet: TABLE_CABINET_TAG,
+  shelf_cabinet: SHELF_CABINET_TAG,
+  desk_unit: DESK_UNIT_TAG,
+};
 
 const CATEGORY_OPTIONS: { value: FurnitureCategory; label: string; defaultGenKey: string }[] = [
   { value: 'sofa', label: 'L型／梳化', defaultGenKey: 'sofa_l_left' },
@@ -186,7 +200,10 @@ export const CatalogDrawer: React.FC = () => {
     return catalogItems.filter((item) => {
       if (!enabledPluginIds.has(item.pluginId)) return false;
 
-      if (filter === 'sofa') {
+      const tag = TAG_OF_FILTER[filter];
+      if (tag) {
+        if (!item.tags.includes(tag)) return false;
+      } else if (filter === 'sofa') {
         if (item.category !== 'sofa') return false;
       } else if (filter === 'wardrobe') {
         if (item.category !== 'wardrobe') return false;

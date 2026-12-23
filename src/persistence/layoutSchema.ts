@@ -175,6 +175,16 @@ function parseSize(raw: unknown): Partial<FurnitureDimensions> | undefined {
   return Object.keys(size).length > 0 ? size : undefined;
 }
 
+/** Only options the catalog item has; `optionValueOf` keeps each one in range. */
+function parseOptions(raw: unknown, item: FurnitureCatalogItem): Record<string, number> | undefined {
+  if (!isRecord(raw)) return undefined;
+  const known = (item.options ?? []).flatMap((option): [string, number][] => {
+    const value = raw[option.id];
+    return isFiniteNumber(value) ? [[option.id, value]] : [];
+  });
+  return known.length > 0 ? Object.fromEntries(known) : undefined;
+}
+
 const DOOR_STYLE_IDS: ReadonlySet<string> = new Set(DOOR_STYLES.map((s) => s.id));
 
 function parseLeaf(raw: unknown): DoorLeaf | null {
@@ -259,6 +269,7 @@ function parseInstance(
   const z = clamp(rawZ, envelope.minZ, envelope.maxZ);
 
   const size = parseSize(raw.size);
+  const options = parseOptions(raw.options, item);
   const inst: FurnitureInstance = {
     instanceId: raw.instanceId,
     catalogId,
@@ -269,6 +280,7 @@ function parseInstance(
     ...(isFiniteNumber(raw.scale) ? { scale: clamp(raw.scale, 0.1, 5) } : {}),
     ...(raw.locked === true ? { locked: true } : {}),
     ...(size ? { size } : {}),
+    ...(options ? { options } : {}),
   };
   if (item.mount !== 'ceiling') return inst;
   // The ceiling may have moved since the save (survey values), so hang the piece again

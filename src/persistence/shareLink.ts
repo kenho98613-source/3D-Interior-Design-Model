@@ -23,7 +23,7 @@ type PackedPiece = [
   number,
   number,
   string,
-  Pick<FurnitureInstance, 'size' | 'scale' | 'locked'>?,
+  Pick<FurnitureInstance, 'size' | 'options' | 'scale' | 'locked'>?,
 ];
 
 const mm = (metres: number) => Math.round(metres * 1000);
@@ -38,8 +38,8 @@ function packPiece(f: FurnitureInstance): PackedPiece {
     Math.round(f.rotationY * 10_000),
     f.colorHex,
   ];
-  if (f.size || f.scale !== undefined || f.locked) {
-    piece.push({ size: f.size, scale: f.scale, locked: f.locked });
+  if (f.size || f.options || f.scale !== undefined || f.locked) {
+    piece.push({ size: f.size, options: f.options, scale: f.scale, locked: f.locked });
   }
   return piece;
 }

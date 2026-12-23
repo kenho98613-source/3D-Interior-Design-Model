@@ -4,6 +4,7 @@ import type {
   FurnitureDimensions,
   FramingPlanSpec,
   FurnitureInstance,
+  ItemOption,
   SizeLimits,
 } from '../types/model';
 
@@ -56,10 +57,36 @@ export function ceilingHeightOver(
   return underBeam ? netCeilingHeightM - SURVEY.beamDropM : netCeilingHeightM;
 }
 
-type Pose = Pick<FurnitureInstance, 'position' | 'rotationY' | 'size'>;
+type Pose = Pick<FurnitureInstance, 'position' | 'rotationY' | 'size' | 'options'>;
 
-/** Real size of a placed piece, before `scale`. */
+/** Lowest and highest value an option can have */
+export const optionRange = (option: ItemOption): readonly [number, number] =>
+  option.kind === 'count' ? [option.min, option.max] : [0, option.choices.length - 1];
+
+/** The value of an option on a placed piece. */
+export function optionValueOf(option: ItemOption, inst: Pick<FurnitureInstance, 'options'>): number {
+  const custom = inst.options?.[option.id];
+  return custom === undefined ? option.default : clamp(Math.round(custom), ...optionRange(option));
+}
+
+/** How far an opened table stands out in front of its cabinet. */
+export function reachOf(item: FurnitureCatalogItem, inst: Pick<FurnitureInstance, 'options'>): number {
+  return (item.options ?? []).reduce(
+    (sum, option) =>
+      option.kind === 'choice' ? sum + (option.choices[optionValueOf(option, inst)].reach ?? 0) : sum,
+    0
+  );
+}
+
+/** Real size of a placed piece on the floor, with its table opened out, before `scale`. */
 export function dimensionsOf(item: FurnitureCatalogItem, inst: Pose): FurnitureDimensions {
+  const body = bodyDimensionsOf(item, inst);
+  const reach = reachOf(item, inst);
+  return reach > 0 ? { ...body, depth: body.depth + reach } : body;
+}
+
+/** Real size of the piece itself: what a joiner builds, and what the size sliders change. */
+export function bodyDimensionsOf(item: FurnitureCatalogItem, inst: Pose): FurnitureDimensions {
   const limits = sizeLimitsOf(item);
   const pick = (axis: Axis) => {
     const range = limits?.[axis];
@@ -70,18 +97,36 @@ export function dimensionsOf(item: FurnitureCatalogItem, inst: Pose): FurnitureD
   const depth = pick('depth');
   const height =
     item.mount === 'floor-to-ceiling'
-      ? ceilingHeightOver(inst.position[0], inst.position[2], width, depth, inst.rotationY)
+      ? ceilingOverBody(item, inst, width, depth)
       : pick('height');
   return { width, depth, height };
 }
 
-/** The catalog item with its dimensions replaced by the real size of this piece. */
+/** Clear height over the cabinet alone: a table that opens under a beam does not lower it. */
+function ceilingOverBody(item: FurnitureCatalogItem, inst: Pose, width: number, depth: number) {
+  const back = reachOf(item, inst) / 2;
+  return ceilingHeightOver(
+    inst.position[0] - Math.sin(inst.rotationY) * back,
+    inst.position[2] - Math.cos(inst.rotationY) * back,
+    width,
+    depth,
+    inst.rotationY
+  );
+}
+
+/** The catalog item with its dimensions and options replaced by those of this piece. */
 export function sizedItem(item: FurnitureCatalogItem, inst: Pose): FurnitureCatalogItem {
   const dimensions = dimensionsOf(item, inst);
   const same = (['width', 'depth', 'height'] as const).every(
     (axis) => dimensions[axis] === item.dimensions[axis]
   );
-  return same ? item : { ...item, dimensions };
+  if (!item.options) return same ? item : { ...item, dimensions };
+  return {
+    ...item,
+    dimensions,
+    reach: reachOf(item, inst),
+    optionValues: Object.fromEntries(item.options.map((o) => [o.id, optionValueOf(o, inst)])),
+  };
 }
 
 interface Region {
@@ -226,7 +271,16 @@ export function resized(
       size[axis] = clamp(value, range[0], range[1]);
     }
   }
-  const next = { ...inst, size };
+  return grown(inst, { ...inst, size }, item, plan);
+}
+
+/** `next` is `inst` with another depth: put it where its back stays in the same place. */
+function grown(
+  inst: FurnitureInstance,
+  next: FurnitureInstance,
+  item: FurnitureCatalogItem,
+  plan: FramingPlanSpec
+): FurnitureInstance {
   const grow = (dimensionsOf(item, next).depth - dimensionsOf(item, inst).depth) / 2;
   return settle(
     next,
@@ -235,4 +289,27 @@ export function resized(
     inst.position[0] + Math.sin(inst.rotationY) * grow,
     inst.position[2] + Math.cos(inst.rotationY) * grow
   ).inst;
+}
+
+/**
+ * Change an option. A table that opens may push its cabinet back to stay clear of the wall in
+ * front; null means there is not enough room for it even then.
+ */
+export function withOption(
+  inst: FurnitureInstance,
+  item: FurnitureCatalogItem,
+  plan: FramingPlanSpec,
+  optionId: string,
+  value: number
+): FurnitureInstance | null {
+  const option = item.options?.find((o) => o.id === optionId);
+  if (!option || !Number.isFinite(value)) return inst;
+  const options = { ...inst.options, [optionId]: clamp(Math.round(value), ...optionRange(option)) };
+  const next = grown(inst, { ...inst, options }, item, plan);
+  if (reachOf(item, next) <= reachOf(item, inst)) return next;
+  // A place that is really clear does not move again
+  const again = settle(next, item, plan).inst.position;
+  const clear =
+    Math.abs(again[0] - next.position[0]) < 0.005 && Math.abs(again[2] - next.position[2]) < 0.005;
+  return clear ? next : null;
 }

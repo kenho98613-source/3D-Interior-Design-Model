@@ -311,6 +311,28 @@ export type SizeLimits = {
   readonly [axis in keyof FurnitureDimensions]?: readonly [number, number];
 };
 
+interface ItemOptionBase {
+  readonly id: string;
+  readonly labelZh: string;
+  readonly default: number;
+}
+
+/** Something besides size and colour that the user may change on a placed piece */
+export type ItemOption =
+  /** A whole number, such as how many shelves; `noteZh` tells what the number means in practice */
+  | (ItemOptionBase & {
+      readonly kind: 'count';
+      readonly unitZh: string;
+      readonly min: number;
+      readonly max: number;
+      readonly noteZh?: (body: FurnitureDimensions, value: number) => string;
+    })
+  /** One of a few states, stored by index. `reach` is how far that state sticks out in front, in metres. */
+  | (ItemOptionBase & {
+      readonly kind: 'choice';
+      readonly choices: readonly { readonly labelZh: string; readonly reach?: number }[];
+    });
+
 export interface FurnitureCatalogItem {
   readonly id: string;
   readonly pluginId: string;
@@ -321,6 +343,11 @@ export interface FurnitureCatalogItem {
   readonly dimensions: FurnitureDimensions;
   readonly mount?: FurnitureMount;
   readonly sizeLimits?: SizeLimits;
+  readonly options?: readonly ItemOption[];
+  /** Set only on a placed piece, by `sizedItem`: the value of every option */
+  readonly optionValues?: Readonly<Record<string, number>>;
+  /** Set only on a placed piece: the part of its depth that is an opened table, not cabinet */
+  readonly reach?: number;
   readonly defaultColor: string;
   readonly swatches: readonly FurnitureMaterialSwatch[];
   readonly estimatedPriceHKD: readonly [number, number];
@@ -353,6 +380,8 @@ export interface FurnitureInstance {
   readonly colorHex: string;
   /** Sizes the user changed, in metres; the rest come from the catalog item */
   readonly size?: Partial<FurnitureDimensions>;
+  /** Options the user changed; the rest have the default of the catalog item */
+  readonly options?: Readonly<Record<string, number>>;
   readonly scale?: number;
   readonly locked?: boolean;
 }
