@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { LoftHeadroomNotice } from './SurveyStatusCard';
 import { FRAMING_PLAN, useModelStore } from '../store/useModelStore';
+import { persistGlbFile } from '../persistence/layoutPersistence';
 import type {
   FurnitureCatalogItem,
   FurnitureCategory,
@@ -261,7 +262,7 @@ export const CatalogDrawer: React.FC = () => {
     const blobUrl = URL.createObjectURL(file);
     const cleanName = glbName.trim() || file.name.replace(/\.(glb|gltf)$/i, '');
 
-    importCustomGlbPlugin({
+    const itemId = importCustomGlbPlugin({
       nameZh: cleanName,
       glbUrl: blobUrl,
       category: glbCategory,
@@ -270,6 +271,7 @@ export const CatalogDrawer: React.FC = () => {
       height: 0.85,
       placeImmediately: true,
     });
+    void persistGlbFile(itemId, file);
     setGlbName('');
     showFeedback(`已匯入 GLB 模型「${cleanName}」並放入客廳`);
   };
@@ -794,7 +796,7 @@ export const CatalogDrawer: React.FC = () => {
                   點擊選擇或拖放 .glb / .gltf 檔案
                 </span>
                 <span className="mt-0.5 text-[10px] text-cream-taupe">
-                  即時生成本機 ObjectURL 並放入客廳
+                  模型會儲存在此瀏覽器，並放入客廳
                 </span>
               </div>
             </section>

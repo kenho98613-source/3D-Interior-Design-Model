@@ -160,7 +160,8 @@ export const ProceduralFurnitureMesh: React.FC<ProceduralFurnitureMeshProps> = (
   item,
   colorHex,
 }) => {
-  if (item.sourceType === 'glb' && item.glbUrl) {
+  // Without a URL (model file not restored) this shows the plain fallback block
+  if (item.sourceType === 'glb') {
     return <GlbFurnitureMesh item={item} colorHex={colorHex} />;
   }
   return <ProceduralModelCore item={item} colorHex={colorHex} />;

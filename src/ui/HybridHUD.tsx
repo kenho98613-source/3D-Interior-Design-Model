@@ -45,6 +45,7 @@ import type {
   LightingPreset,
   RoomId,
 } from '../types/model';
+import { exportLayoutFile, importLayoutFile } from '../persistence/layoutPersistence';
 import { CatalogDrawer } from './CatalogDrawer';
 import { ExportMenuItems } from './ExportMenuItems';
 import { MiniMap2D } from './MiniMap2D';
@@ -154,8 +155,6 @@ export const HybridHUD: React.FC = () => {
   const undo = useModelStore((s) => s.undo);
   const redo = useModelStore((s) => s.redo);
   const resetLayout = useModelStore((s) => s.resetLayout);
-  const exportLayoutJson = useModelStore((s) => s.exportLayoutJson);
-  const importLayoutJson = useModelStore((s) => s.importLayoutJson);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [fpHintDismissed, setFpHintDismissed] = useState(false);
@@ -336,37 +335,29 @@ export const HybridHUD: React.FC = () => {
     stopFpMove();
   };
 
-  const handleExportJson = () => {
-    const json = exportLayoutJson();
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `ko-hei-304-layout-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+  const handleExportJson = async () => {
     setMenuOpen(false);
-    showToast('已匯出 304 室佈局 JSON 檔案');
+    const { missingModels } = await exportLayoutFile();
+    if (missingModels.length > 0) {
+      showToast(`已匯出佈局，但欠缺 ${missingModels.length} 個 3D 模型檔案`, 'err');
+    } else {
+      showToast('已匯出 304 室佈局 JSON 檔案');
+    }
   };
 
-  const handleImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const text = typeof reader.result === 'string' ? reader.result : '';
-      const res = importLayoutJson(text);
-      setMenuOpen(false);
-      if (res.ok) {
-        showToast('已成功匯入佈局設定');
-      } else {
-        showToast(res.error ?? '匯入失敗，請檢查 JSON 格式', 'err');
-      }
-    };
-    reader.readAsText(file);
+    setMenuOpen(false);
+    const res = await importLayoutFile(file);
+    if (!res.ok) {
+      showToast(res.error, 'err');
+    } else if (res.skippedCount > 0) {
+      showToast(`已匯入佈局，但有 ${res.skippedCount} 件傢俬無法讀取`, 'err');
+    } else {
+      showToast('已成功匯入佈局設定');
+    }
   };
 
   const handleResetLayout = () => {

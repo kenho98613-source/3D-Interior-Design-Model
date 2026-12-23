@@ -1279,6 +1279,16 @@ export function inferRoomFromPosition(x: number, z: number): RoomId {
   return 'living';
 }
 
+/** Helper's room option that a furniture list belongs to; `fallback` if it has no preset items. */
+export function helperVariantOf(
+  furniture: readonly FurnitureInstance[],
+  fallback: HelperRoomVariant
+): HelperRoomVariant {
+  const group = furniture.find((f) => f.presetGroup)?.presetGroup;
+  if (!group) return fallback;
+  return group === 'helper-optionB' ? 'optionB' : 'optionA';
+}
+
 interface ModelStoreState {
   // View & Camera
   cameraMode: CameraMode;
@@ -1368,8 +1378,6 @@ interface ModelStoreState {
   undo: () => void;
   redo: () => void;
   resetLayout: () => void;
-  exportLayoutJson: () => string;
-  importLayoutJson: (jsonText: string) => { ok: boolean; error?: string };
 }
 
 let teleportCounter = 1;
@@ -1622,8 +1630,12 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
       item.category === 'rug'
     );
 
-    instanceCounter += 1;
-    const instanceId = `inst-${catalogId}-${instanceCounter}`;
+    // The counter restarts on reload, so skip ids already used by a restored layout
+    let instanceId: string;
+    do {
+      instanceCounter += 1;
+      instanceId = `inst-${catalogId}-${instanceCounter}`;
+    } while (state.furniture.some((f) => f.instanceId === instanceId));
     const newInst: FurnitureInstance = {
       instanceId,
       catalogId,
@@ -1798,6 +1810,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     const previous = state.historyPast[state.historyPast.length - 1];
     set({
       furniture: previous,
+      helperVariant: helperVariantOf(previous, state.helperVariant),
       historyPast: state.historyPast.slice(0, -1),
       historyFuture: [state.furniture, ...state.historyFuture.slice(0, 29)],
     });
@@ -1809,6 +1822,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     const next = state.historyFuture[0];
     set({
       furniture: next,
+      helperVariant: helperVariantOf(next, state.helperVariant),
       historyPast: [...state.historyPast, state.furniture],
       historyFuture: state.historyFuture.slice(1),
     });
@@ -1820,46 +1834,9 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
       historyPast: [...state.historyPast.slice(-29), state.furniture],
       historyFuture: [],
       furniture: INITIAL_FURNITURE,
+      helperVariant: 'optionA',
       selectedFurnitureId: null,
     });
   },
 
-  exportLayoutJson: () => {
-    const state = get();
-    return JSON.stringify(
-      {
-        unitCode: FRAMING_PLAN.unitCode,
-        exportedAt: new Date().toISOString(),
-        helperVariant: state.helperVariant,
-        lightingPreset: state.lightingPreset,
-        furniture: state.furniture,
-      },
-      null,
-      2
-    );
-  },
-
-  importLayoutJson: (jsonText) => {
-    try {
-      const parsed = JSON.parse(jsonText);
-      if (!parsed || !Array.isArray(parsed.furniture)) {
-        return { ok: false, error: '無效的佈局 JSON 格式（缺少 furniture 陣列）' };
-      }
-      const state = get();
-      set({
-        historyPast: [...state.historyPast.slice(-29), state.furniture],
-        historyFuture: [],
-        furniture: parsed.furniture,
-        helperVariant:
-          parsed.helperVariant === 'optionB' ? 'optionB' : 'optionA',
-        selectedFurnitureId: null,
-      });
-      return { ok: true };
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : 'JSON 解析失敗',
-      };
-    }
-  },
 }));
