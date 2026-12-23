@@ -4,6 +4,7 @@ import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { FRAMING_PLAN, SURVEY, TV_WALL_MILLWORK, useModelStore } from '../../store/useModelStore';
 import { useArchitectureTextures } from './materials';
+import { clickIsForFurniture, WallMaterial } from './WallMaterial';
 
 /**
  * Curated stylized miniature collectible models & designer toys for the
@@ -504,6 +505,43 @@ const GlassDisplayCabinet: React.FC<{
   );
 };
 
+const BATH = { minX: 2.965, maxX: 4.425, minZ: 0.005, maxZ: 1.995 };
+const TILE_T = 0.008;
+
+/** Tiles on the inside of the bathroom walls, left open where window W4 is */
+const BathTiles: React.FC = () => {
+  const height = FRAMING_PLAN.netCeilingHeightM;
+  const w4 = FRAMING_PLAN.windows.find((w) => w.id === 'W4')!;
+  const [left, right] = [w4.start[0], w4.end[0]];
+  const head = w4.sillHeight + w4.height;
+  const width = BATH.maxX - BATH.minX;
+  const midZ = (BATH.minZ + BATH.maxZ) / 2;
+  /** [x from, x to, y from, y to] on the north wall */
+  const north = [
+    [left, right, 0, w4.sillHeight],
+    [left, right, head, height],
+    [right, BATH.maxX, 0, height],
+  ];
+  return (
+    <group name="bath-wall-tiles">
+      <mesh position={[BATH.minX, height / 2, midZ]} receiveShadow>
+        <boxGeometry args={[TILE_T, height, BATH.maxZ - BATH.minZ]} />
+        <WallMaterial tiled />
+      </mesh>
+      {north.map(([x0, x1, y0, y1], i) => (
+        <mesh key={i} position={[(x0 + x1) / 2, (y0 + y1) / 2, 0.008]} receiveShadow>
+          <boxGeometry args={[x1 - x0, y1 - y0, TILE_T]} />
+          <WallMaterial tiled />
+        </mesh>
+      ))}
+      <mesh position={[BATH.minX + width / 2, height / 2, BATH.maxZ - 0.003]} receiveShadow>
+        <boxGeometry args={[width, height, TILE_T]} />
+        <WallMaterial tiled />
+      </mesh>
+    </group>
+  );
+};
+
 export const WetZonesAndMillwork: React.FC = () => {
   const cameraMode = useModelStore((s) => s.cameraMode);
   const showCutawayWalls = useModelStore((s) => s.showCutawayWalls);
@@ -654,7 +692,7 @@ export const WetZonesAndMillwork: React.FC = () => {
       <group
         name="vbk-kitchen-interior"
         onClick={(e) => {
-          if (useModelStore.getState().measureMode) return;
+          if (useModelStore.getState().measureMode || clickIsForFurniture(e)) return;
           e.stopPropagation();
           notifyLockedElement(
             'VBK_KITCHEN',
@@ -860,7 +898,9 @@ export const WetZonesAndMillwork: React.FC = () => {
       <group
         name="vbk-bathroom-interior"
         onClick={(e) => {
-          if (useModelStore.getState().measureMode) return;
+          if (useModelStore.getState().measureMode || clickIsForFurniture(e)) return;
+          // A click on the shower glass is for what is seen through it, such as window W4
+          if (e.object.userData.showerGlass) return;
           e.stopPropagation();
           notifyLockedElement(
             'VBK_BATHROOM',
@@ -870,18 +910,7 @@ export const WetZonesAndMillwork: React.FC = () => {
         }}
       >
         {/* Warm ceramic wall tile linings strictly inside bathroom faces */}
-        <mesh position={[2.966, 1.26, 1.0]} receiveShadow>
-          <boxGeometry args={[0.008, 2.52, 1.99]} />
-          <meshStandardMaterial map={textures.kitchenWallTileMap} color="#F3EFE8" roughness={0.38} />
-        </mesh>
-        <mesh position={[3.695, 1.26, 0.008]} receiveShadow>
-          <boxGeometry args={[1.46, 2.52, 0.008]} />
-          <meshStandardMaterial map={textures.kitchenWallTileMap} color="#F3EFE8" roughness={0.38} />
-        </mesh>
-        <mesh position={[3.695, 1.26, 1.992]} receiveShadow>
-          <boxGeometry args={[1.46, 2.52, 0.008]} />
-          <meshStandardMaterial map={textures.kitchenWallTileMap} color="#F3EFE8" roughness={0.38} />
-        </mesh>
+        <BathTiles />
 
         {/* Walk-in Frameless Glass Shower Cubicle (NW: X = 2.97..3.84, Z = 0.01..0.88) */}
         <group name="bath-shower-cubicle">
@@ -897,7 +926,7 @@ export const WetZonesAndMillwork: React.FC = () => {
             <boxGeometry args={[0.07, 0.006, 0.62]} />
             <meshStandardMaterial color="#B4AFA8" roughness={0.3} metalness={0.75} />
           </mesh>
-          <mesh position={[3.85, 1.08, 0.45]}>
+          <mesh position={[3.85, 1.08, 0.45]} userData={{ showerGlass: true }}>
             <boxGeometry args={[0.012, 2.08, 0.86]} />
             <meshPhysicalMaterial
               color="#F4F8F7"
@@ -908,7 +937,7 @@ export const WetZonesAndMillwork: React.FC = () => {
               depthWrite={false}
             />
           </mesh>
-          <mesh position={[3.28, 1.08, 0.88]}>
+          <mesh position={[3.28, 1.08, 0.88]} userData={{ showerGlass: true }}>
             <boxGeometry args={[0.62, 2.08, 0.012]} />
             <meshPhysicalMaterial
               color="#F4F8F7"
@@ -1104,14 +1133,6 @@ export const WetZonesAndMillwork: React.FC = () => {
       <group name="baseboard-skirtings">
         <mesh position={[2.53, 0.032, 4.518 - SURVEY.plasterM]}>
           <boxGeometry args={[5.05, 0.064, 0.012]} />
-          <meshStandardMaterial color="#EFE7DC" roughness={0.5} />
-        </mesh>
-        <mesh position={[1.035, 0.032, 2.09]}>
-          <boxGeometry args={[2.07, 0.064, 0.01]} />
-          <meshStandardMaterial color="#EFE7DC" roughness={0.5} />
-        </mesh>
-        <mesh position={[1.035, 0.032, 2.0]}>
-          <boxGeometry args={[2.07, 0.064, 0.01]} />
           <meshStandardMaterial color="#EFE7DC" roughness={0.5} />
         </mesh>
         <mesh position={[1.435, 0.032, 0.008 + SURVEY.plasterM]}>

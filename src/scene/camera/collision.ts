@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FRAMING_PLAN } from '../../store/useModelStore';
+import { currentPlan, FRAMING_PLAN } from '../../store/useModelStore';
 import type { CollisionBox, RoomId } from '../../types/model';
 
 /** Eye-level camera height for First-Person walkthrough (meters) */
@@ -293,7 +293,7 @@ export function moveWithWallSlide(
   dz: number,
   radius: number = FP_PLAYER_RADIUS
 ): { x: number; z: number; blockedX: boolean; blockedZ: boolean } {
-  const colliders = FRAMING_PLAN.fpWalkColliders;
+  const colliders = currentPlan().fpWalkColliders;
   const totalDist = Math.hypot(dx, dz);
   if (totalDist < 1e-6) {
     const settled = resolveCircleColliders(curX, curZ, colliders, radius);
@@ -342,7 +342,7 @@ export function resolveSafeFpPoint(
   radius: number = FP_PLAYER_RADIUS
 ): { x: number; z: number } {
   const clamped = clampToWalkableEnvelope(x, z, radius);
-  const colliders = FRAMING_PLAN.fpWalkColliders;
+  const colliders = currentPlan().fpWalkColliders;
   const resolved = resolveCircleColliders(clamped.x, clamped.z, colliders, radius);
   return { x: resolved.x, z: resolved.z };
 }
@@ -351,8 +351,8 @@ export function resolveSafeFpPoint(
 export function resolveSafeFpSpawn(
   roomId: RoomId
 ): { x: number; y: number; z: number; yaw: number; pitch: number } {
-  const room =
-    FRAMING_PLAN.rooms.find((r) => r.id === roomId) ?? FRAMING_PLAN.rooms[0];
+  const { rooms } = currentPlan();
+  const room = rooms.find((r) => r.id === roomId) ?? rooms[0];
   const safe = resolveSafeFpPoint(
     room.fpSpawn.position[0],
     room.fpSpawn.position[2]
@@ -376,8 +376,8 @@ export function getRoom2DFocus(roomId: RoomId): {
   target: [number, number, number];
   height: number;
 } {
-  const room =
-    FRAMING_PLAN.rooms.find((r) => r.id === roomId) ?? FRAMING_PLAN.rooms[0];
+  const { rooms } = currentPlan();
+  const room = rooms.find((r) => r.id === roomId) ?? rooms[0];
   const { minX, maxX, minZ, maxZ } = room.bounds;
   const cx = (minX + maxX) * 0.5;
   const cz = (minZ + maxZ) * 0.5;

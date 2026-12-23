@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { useModelStore } from '../store/useModelStore';
+import { historyWith, useModelStore } from '../store/useModelStore';
 import { loadGlb, saveGlb } from './glbStorage';
 import { parseLayout, serializeLayout, type LayoutState } from './layoutSchema';
 import { decodeShare, SHARE_HASH_PREFIX } from './shareLink';
@@ -112,6 +112,7 @@ function applyLayout(layout: LayoutState, options: { undoable: boolean }) {
     const existingUrls = new Map(state.catalogItems.map((i) => [i.id, i.glbUrl]));
     return {
       furniture: layout.furniture,
+      interior: layout.interior,
       lightingPreset: layout.lightingPreset,
       // Items added on this device stay available, also when the loaded layout lacks them.
       catalogItems: [
@@ -123,9 +124,8 @@ function applyLayout(layout: LayoutState, options: { undoable: boolean }) {
         ...layout.customPlugins,
       ],
       selectedFurnitureId: null,
-      historyPast: options.undoable
-        ? [...state.historyPast.slice(-29), state.furniture]
-        : [],
+      selectedPart: null,
+      historyPast: options.undoable ? historyWith(state) : [],
       historyFuture: [],
     };
   });
@@ -181,7 +181,7 @@ function openScheme(scheme: Scheme): boolean {
     } catch {
       // No room for a backup; the layout on screen is still usable.
     }
-    notify(`有 ${parsed.skippedCount} 件傢俬的儲存資料無法讀取，已略過。`);
+    notify(`有 ${parsed.skippedCount} 件傢俬或間隔的儲存資料無法讀取，已略過。`);
   }
   applyLayout(parsed.layout, { undoable: false });
   // Showing a scheme is not an edit, so it is only written back once the user changes something
@@ -250,6 +250,7 @@ export function startLayoutPersistence(): void {
   useModelStore.subscribe((state, previous) => {
     if (
       state.furniture === previous.furniture &&
+      state.interior === previous.interior &&
       state.lightingPreset === previous.lightingPreset &&
       state.catalogItems === previous.catalogItems &&
       state.plugins === previous.plugins

@@ -3,7 +3,7 @@ import { FileSpreadsheet, Ruler } from 'lucide-react';
 import { buildBomCsv, buildBomLines } from '../export/bom';
 import { downloadBlob, localDateStamp, svgToPngBlob } from '../export/download';
 import { buildFloorPlanSvg, SHEET } from '../export/floorPlan';
-import { FRAMING_PLAN, TV_WALL_MILLWORK, useModelStore } from '../store/useModelStore';
+import { currentPlan, TV_WALL_MILLWORK, useModelStore } from '../store/useModelStore';
 
 /** A3 at about 254 dpi */
 const PNG_PX_PER_MM = 10;
@@ -18,11 +18,11 @@ export const ExportMenuItems: React.FC<ExportMenuItemsProps> = ({ onDone }) => {
 
   const currentLines = () => {
     const { furniture, catalogItems } = useModelStore.getState();
-    return buildBomLines(furniture, catalogItems, FRAMING_PLAN);
+    return buildBomLines(furniture, catalogItems, currentPlan());
   };
 
   const handleExportBom = () => {
-    const csv = buildBomCsv(currentLines(), FRAMING_PLAN);
+    const csv = buildBomCsv(currentLines(), currentPlan());
     downloadBlob(
       new Blob([csv], { type: 'text/csv;charset=utf-8' }),
       `ko-hei-304-furniture-list-${localDateStamp()}.csv`
@@ -35,7 +35,7 @@ export const ExportMenuItems: React.FC<ExportMenuItemsProps> = ({ onDone }) => {
     try {
       const date = localDateStamp();
       const svg = buildFloorPlanSvg({
-        plan: FRAMING_PLAN,
+        plan: currentPlan(),
         lines: currentLines(),
         tvMillwork: TV_WALL_MILLWORK,
         dateLabel: date,

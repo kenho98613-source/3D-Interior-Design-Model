@@ -1,24 +1,28 @@
 import { create } from 'zustand';
 import { BUILT_IN_CATALOG_ITEMS } from '../data/builtInCatalog';
 import { INITIAL_FURNITURE } from '../data/defaultLayout';
+import { INITIAL_INTERIOR } from '../data/defaultInterior';
 import { FRAMING_PLAN, SURVEY } from '../data/plan';
 import { FLOATING_TV_BASE_Y, resized, settle } from '../furniture/placement';
+import { planFor, type LivePlan } from '../interior/livePlan';
 import type {
   CameraMode,
   FurnitureCatalogItem,
   FurnitureDimensions,
   FurnitureInstance,
   FurniturePlugin,
+  InteriorLayout,
   LightingPreset,
   LockedElementNotice,
   MeasurementItem,
   RoomId,
+  SelectedPart,
   TeleportRequest,
   UserCameraState,
   Vec3Tuple,
 } from '../types/model';
 
-export { FRAMING_PLAN, INITIAL_FURNITURE, SURVEY };
+export { FRAMING_PLAN, INITIAL_FURNITURE, INITIAL_INTERIOR, SURVEY };
 
 /**
  * Shared exact millimeter coordinate contract for the upgraded TV Feature Wall
@@ -1008,29 +1012,37 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
   ...BUILT_IN_CATALOG_ITEMS,
 ];
 
-export function inferRoomFromPosition(x: number, z: number): RoomId {
-  for (const room of FRAMING_PLAN.rooms) {
-    const b = room.bounds;
-    if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) {
-      return room.id;
-    }
-  }
-  return 'living';
-}
-
 /** Height off the floor that a newly placed piece starts at. */
 function baseYOf(item: FurnitureCatalogItem): number {
   return item.id === 'tv-floating-rounded' ? FLOATING_TV_BASE_Y : 0;
 }
 
 /** Keep a piece out of the walls, at its right height, and in the room it now stands in. */
-function place(inst: FurnitureInstance, item: FurnitureCatalogItem): FurnitureInstance {
-  const settled = settle(inst, item).inst;
+function place(
+  inst: FurnitureInstance,
+  item: FurnitureCatalogItem,
+  plan: LivePlan
+): FurnitureInstance {
+  const settled = settle(inst, item, plan).inst;
   return {
     ...settled,
-    roomId: inferRoomFromPosition(settled.position[0], settled.position[2]),
+    roomId: plan.roomAt(settled.position[0], settled.position[2]),
   };
 }
+
+/** One step of the undo history */
+interface LayoutSnapshot {
+  readonly furniture: FurnitureInstance[];
+  readonly interior: InteriorLayout;
+}
+
+/** The undo history after adding the layout as it is now, before an edit */
+export const historyWith = (
+  state: LayoutSnapshot & { readonly historyPast: LayoutSnapshot[] }
+): LayoutSnapshot[] => [
+  ...state.historyPast.slice(-29),
+  { furniture: state.furniture, interior: state.interior },
+];
 
 interface ModelStoreState {
   // View & Camera
@@ -1044,6 +1056,8 @@ interface ModelStoreState {
   lightingPreset: LightingPreset;
   showLockOverlay: boolean;
   showCutawayWalls: boolean;
+  /** See-through walls, to place furniture behind them */
+  translucentWalls: boolean;
   lockedNotice: LockedElementNotice | null;
 
   // UI Drawer, External Inspector & Snap Settings
@@ -1068,8 +1082,12 @@ interface ModelStoreState {
   catalogItems: FurnitureCatalogItem[];
   furniture: FurnitureInstance[];
   selectedFurnitureId: string | null;
-  historyPast: FurnitureInstance[][];
-  historyFuture: FurnitureInstance[][];
+  /** Movable walls and changeable doors; read them through `usePlan` or `currentPlan` */
+  interior: InteriorLayout;
+  /** Never set together with `selectedFurnitureId` */
+  selectedPart: SelectedPart | null;
+  historyPast: LayoutSnapshot[];
+  historyFuture: LayoutSnapshot[];
 
   // Actions — Camera & View
   setCameraMode: (mode: CameraMode) => void;
@@ -1083,6 +1101,7 @@ interface ModelStoreState {
   setLightingPreset: (preset: LightingPreset) => void;
   toggleLockOverlay: () => void;
   toggleCutawayWalls: () => void;
+  toggleTranslucentWalls: () => void;
   notifyLockedElement: (id: string, label: string, reasonZh?: string) => void;
   clearLockedNotice: () => void;
   setInspectorOpen: (open: boolean) => void;
@@ -1115,6 +1134,9 @@ interface ModelStoreState {
     placeImmediately?: boolean;
   }) => string;
   selectFurniture: (instanceId: string | null) => void;
+  selectPart: (part: SelectedPart | null) => void;
+  /** Use a layout made by the functions in `interior/edit` */
+  setInterior: (next: InteriorLayout, commitHistory?: boolean) => void;
   addFurnitureFromCatalog: (catalogId: string, preferredPos?: Vec3Tuple) => string | null;
   swapFurnitureModel: (instanceId: string, newCatalogId: string) => void;
   moveFurniture: (instanceId: string, nextPos: Vec3Tuple, commitHistory?: boolean) => void;
@@ -1147,6 +1169,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
   lightingPreset: 'daylight',
   showLockOverlay: false,
   showCutawayWalls: true,
+  translucentWalls: false,
   lockedNotice: null,
 
   inspectorOpen: true,
@@ -1166,6 +1189,8 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
   catalogItems: DEFAULT_CATALOG_ITEMS,
   furniture: INITIAL_FURNITURE,
   selectedFurnitureId: null,
+  interior: INITIAL_INTERIOR,
+  selectedPart: null,
   historyPast: [],
   historyFuture: [],
 
@@ -1174,6 +1199,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     set((state) => ({
       cameraMode: mode,
       selectedFurnitureId: mode === 'fp' ? null : state.selectedFurnitureId,
+      selectedPart: mode === 'fp' ? null : state.selectedPart,
     }));
   },
 
@@ -1200,6 +1226,8 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
 
   toggleCutawayWalls: () => set((s) => ({ showCutawayWalls: !s.showCutawayWalls })),
 
+  toggleTranslucentWalls: () => set((s) => ({ translucentWalls: !s.translucentWalls })),
+
   notifyLockedElement: (id, label, reasonZh) =>
     set({
       lockedNotice: {
@@ -1207,7 +1235,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
         label,
         reasonZh:
           reasonZh ??
-          '根據高曦苑 304 室 Framing Plan 規定，原有結構牆身、窗戶、VBK 廚廁及大門位置均已永久鎖定，不可移動或修改。',
+          '根據高曦苑 304 室 Framing Plan 規定，主力牆、窗戶、VBK 廚廁及大門位置均已永久鎖定，不可移動或修改。',
         timestamp: Date.now(),
       },
     }),
@@ -1229,6 +1257,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
       measureMode: enabled,
       pendingMeasureStart: null,
       selectedFurnitureId: enabled ? null : state.selectedFurnitureId,
+      selectedPart: enabled ? null : state.selectedPart,
       isDraggingFurniture: enabled ? false : state.isDraggingFurniture,
     })),
 
@@ -1342,16 +1371,34 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     return id;
   },
 
-  selectFurniture: (instanceId) => set({ selectedFurnitureId: instanceId }),
+  selectFurniture: (instanceId) => set({ selectedFurnitureId: instanceId, selectedPart: null }),
+
+  selectPart: (part) => set({ selectedPart: part, selectedFurnitureId: null }),
+
+  setInterior: (next, commitHistory = false) => {
+    const state = get();
+    if (next === state.interior) return;
+    const plan = planFor(next);
+    // Moving a wall can put a piece in another room without moving the piece
+    const furniture = state.furniture.map((f) => {
+      const roomId = plan.roomAt(f.position[0], f.position[2]);
+      return roomId === f.roomId ? f : { ...f, roomId };
+    });
+    set({
+      ...(commitHistory ? { historyPast: historyWith(state), historyFuture: [] } : {}),
+      interior: next,
+      furniture,
+    });
+  },
 
   addFurnitureFromCatalog: (catalogId, preferredPos) => {
     const state = get();
     const item = state.catalogItems.find((c) => c.id === catalogId);
     if (!item) return null;
 
+    const plan = planFor(state.interior);
     const room =
-      FRAMING_PLAN.rooms.find((r) => r.id === item.roomHint) ??
-      FRAMING_PLAN.rooms[0];
+      plan.rooms.find((r) => r.id === item.roomHint) ?? plan.rooms[0];
 
     const defaultX = preferredPos
       ? preferredPos[0]
@@ -1376,14 +1423,16 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
         rotationY: 0,
         colorHex: item.defaultColor,
       },
-      item
+      item,
+      plan
     );
 
     set({
-      historyPast: [...state.historyPast.slice(-29), state.furniture],
+      historyPast: historyWith(state),
       historyFuture: [],
       furniture: [...state.furniture, newInst],
       selectedFurnitureId: instanceId,
+      selectedPart: null,
     });
     return instanceId;
   },
@@ -1403,11 +1452,12 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
         size: undefined,
         position: [target.position[0], baseYOf(newItem), target.position[2]],
       },
-      newItem
+      newItem,
+      planFor(state.interior)
     );
 
     set({
-      historyPast: [...state.historyPast.slice(-29), state.furniture],
+      historyPast: historyWith(state),
       historyFuture: [],
       furniture: state.furniture.map((f) => (f.instanceId === instanceId ? swapped : f)),
     });
@@ -1424,12 +1474,12 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     const snappedX = snap > 0 ? Math.round(nextPos[0] / snap) * snap : nextPos[0];
     const snappedZ = snap > 0 ? Math.round(nextPos[2] / snap) * snap : nextPos[2];
 
-    const moved = place({ ...target, position: [snappedX, nextPos[1], snappedZ] }, item);
+    const moved = place({ ...target, position: [snappedX, nextPos[1], snappedZ] }, item, planFor(state.interior));
 
     set({
       ...(commitHistory
         ? {
-            historyPast: [...state.historyPast.slice(-29), state.furniture],
+            historyPast: historyWith(state),
             historyFuture: [],
           }
         : {}),
@@ -1451,12 +1501,12 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     const snappedRot =
       snapRad > 0 ? Math.round(nextRotationY / snapRad) * snapRad : nextRotationY;
 
-    const rotated = place({ ...target, rotationY: snappedRot }, item);
+    const rotated = place({ ...target, rotationY: snappedRot }, item, planFor(state.interior));
 
     set({
       ...(commitHistory
         ? {
-            historyPast: [...state.historyPast.slice(-29), state.furniture],
+            historyPast: historyWith(state),
             historyFuture: [],
           }
         : {}),
@@ -1473,15 +1523,16 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     const item = state.catalogItems.find((c) => c.id === target.catalogId);
     if (!item) return;
 
+    const plan = planFor(state.interior);
     const next = patch
-      ? resized(target, item, patch)
-      : { ...resized(target, item, item.dimensions), size: undefined };
-    const resizedInst = { ...next, roomId: inferRoomFromPosition(next.position[0], next.position[2]) };
+      ? resized(target, item, plan, patch)
+      : { ...resized(target, item, plan, item.dimensions), size: undefined };
+    const resizedInst = { ...next, roomId: plan.roomAt(next.position[0], next.position[2]) };
 
     set({
       ...(commitHistory
         ? {
-            historyPast: [...state.historyPast.slice(-29), state.furniture],
+            historyPast: historyWith(state),
             historyFuture: [],
           }
         : {}),
@@ -1492,7 +1543,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
   updateFurnitureColor: (instanceId, colorHex) => {
     const state = get();
     set({
-      historyPast: [...state.historyPast.slice(-29), state.furniture],
+      historyPast: historyWith(state),
       historyFuture: [],
       furniture: state.furniture.map((f) =>
         f.instanceId === instanceId ? { ...f, colorHex } : f
@@ -1503,7 +1554,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
   removeFurniture: (instanceId) => {
     const state = get();
     set({
-      historyPast: [...state.historyPast.slice(-29), state.furniture],
+      historyPast: historyWith(state),
       historyFuture: [],
       furniture: state.furniture.filter((f) => f.instanceId !== instanceId),
       selectedFurnitureId:
@@ -1516,7 +1567,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
   commitHistorySnapshot: () => {
     const state = get();
     set({
-      historyPast: [...state.historyPast.slice(-29), state.furniture],
+      historyPast: historyWith(state),
       historyFuture: [],
     });
   },
@@ -1526,9 +1577,12 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     if (state.historyPast.length === 0) return;
     const previous = state.historyPast[state.historyPast.length - 1];
     set({
-      furniture: previous,
+      ...previous,
       historyPast: state.historyPast.slice(0, -1),
-      historyFuture: [state.furniture, ...state.historyFuture.slice(0, 29)],
+      historyFuture: [
+        { furniture: state.furniture, interior: state.interior },
+        ...state.historyFuture.slice(0, 29),
+      ],
     });
   },
 
@@ -1537,8 +1591,8 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     if (state.historyFuture.length === 0) return;
     const next = state.historyFuture[0];
     set({
-      furniture: next,
-      historyPast: [...state.historyPast, state.furniture],
+      ...next,
+      historyPast: historyWith(state),
       historyFuture: state.historyFuture.slice(1),
     });
   },
@@ -1546,11 +1600,20 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
   resetLayout: () => {
     const state = get();
     set({
-      historyPast: [...state.historyPast.slice(-29), state.furniture],
+      historyPast: historyWith(state),
       historyFuture: [],
-      furniture: INITIAL_FURNITURE,
+      furniture: INITIAL_FURNITURE.map((f) => ({
+        ...f,
+        roomId: planFor(state.interior).roomAt(f.position[0], f.position[2]),
+      })),
       selectedFurnitureId: null,
     });
   },
 
 }));
+
+/** The plan with every wall and door where it stands now; re-renders when one of them changes */
+export const usePlan = (): LivePlan => useModelStore((s) => planFor(s.interior));
+
+/** The same plan, for code outside React and inside the render loop */
+export const currentPlan = (): LivePlan => planFor(useModelStore.getState().interior);

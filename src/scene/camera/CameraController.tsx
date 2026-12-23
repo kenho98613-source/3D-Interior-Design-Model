@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
   cameraPoseRef,
+  currentPlan,
   FRAMING_PLAN,
-  inferRoomFromPosition,
   useModelStore,
 } from '../../store/useModelStore';
 import type { CameraMode, RoomId, TeleportRequest } from '../../types/model';
@@ -456,7 +456,7 @@ export const CameraController: React.FC = () => {
           last3dPoseRef.current.target.copy(controlsRef.current.target);
         }
       } else if (fromMode === 'fp') {
-        const room = inferRoomFromPosition(camera.position.x, camera.position.z);
+        const room = currentPlan().roomAt(camera.position.x, camera.position.z);
         lastFpPoseRef.current = {
           x: camera.position.x,
           y: FP_EYE_HEIGHT,
@@ -516,7 +516,7 @@ export const CameraController: React.FC = () => {
             } else if (req.roomId) {
               targetYaw = resolveSafeFpSpawn(req.roomId).yaw;
             } else {
-              const inferred = inferRoomFromPosition(safe.x, safe.z);
+              const inferred = currentPlan().roomAt(safe.x, safe.z);
               targetYaw = resolveSafeFpSpawn(inferred).yaw;
             }
           }
@@ -640,7 +640,7 @@ export const CameraController: React.FC = () => {
 
       if (req.roomId) {
         const room =
-          FRAMING_PLAN.rooms.find((r) => r.id === req.roomId) ?? FRAMING_PLAN.rooms[0];
+          currentPlan().rooms.find((r) => r.id === req.roomId) ?? currentPlan().rooms[0];
         const roomTarget = new THREE.Vector3(...room.orbitFocus.target);
         clamp3DTarget(roomTarget);
         lockedOriginRef.current.copy(roomTarget);
@@ -1382,7 +1382,7 @@ export const CameraController: React.FC = () => {
 
       // Update activeRoom ONLY when walking freely and crossing into a different room
       if (!fpGlideRef.current) {
-        const detectedRoom = inferRoomFromPosition(camera.position.x, camera.position.z);
+        const detectedRoom = currentPlan().roomAt(camera.position.x, camera.position.z);
         if (detectedRoom !== lastReportedRoomRef.current) {
           lastReportedRoomRef.current = detectedRoom;
           const store = useModelStore.getState();

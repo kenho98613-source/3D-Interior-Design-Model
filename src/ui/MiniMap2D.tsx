@@ -3,11 +3,14 @@ import { ChevronDown, Lock, Map as MapIcon, Maximize2 } from 'lucide-react';
 import {
   cameraPoseRef,
   FRAMING_PLAN,
-  inferRoomFromPosition,
+  usePlan,
   useModelStore,
 } from '../store/useModelStore';
+import { doorStyleOf } from '../data/doorStyles';
+import { DOOR_COLOURS } from '../export/floorPlan';
 import { sizedItem } from '../furniture/placement';
-import type { RoomId } from '../types/model';
+import { doorSymbol } from '../interior/doorSymbol';
+import type { DoorOpening, RoomId, Vec2Tuple } from '../types/model';
 
 const VIEWBOX_MIN_X = -0.84;
 const VIEWBOX_MIN_Z = -1.62;
@@ -23,6 +26,43 @@ const ROOM_SHORT_LABEL: Record<RoomId, string> = {
   bath: '浴',
 };
 
+const points = (outline: readonly Vec2Tuple[]) => outline.map((p) => p.join(',')).join(' ');
+
+/** Gap in the wall, then the door as it stands when open */
+const DoorMarks: React.FC<{ door: DoorOpening; thickness: number }> = ({ door, thickness }) => {
+  if (!door.leaf) return null;
+  const { leaves, arc, track } = doorSymbol(door, thickness);
+  const colour = DOOR_COLOURS[doorStyleOf(door.leaf.style).finish];
+  return (
+    <g>
+      <line
+        x1={door.start[0]}
+        y1={door.start[1]}
+        x2={door.end[0]}
+        y2={door.end[1]}
+        stroke="#FAF7F2"
+        strokeWidth={thickness + 0.035}
+      />
+      {[track, arc].map(
+        (path, i) =>
+          path.length > 0 && (
+            <polyline
+              key={i}
+              points={points(path)}
+              fill="none"
+              stroke={colour.line}
+              strokeWidth={0.035}
+              strokeDasharray="0.1 0.06"
+            />
+          )
+      )}
+      {leaves.map((leaf, i) => (
+        <polygon key={i} points={points(leaf)} fill={colour.fill} stroke={colour.line} strokeWidth={0.032} />
+      ))}
+    </g>
+  );
+};
+
 interface RipplePoint {
   id: number;
   x: number;
@@ -31,8 +71,8 @@ interface RipplePoint {
 
 /**
  * Interactive 2D Framing Plan Mini-Map (Style 3 Spatial Glass)
- * - Renders exact Flat 304 locked walls, VBK wet zones, W1-W5 windows (W3 highlight),
- *   Main Door swing arc, and live furniture (ceiling cabinets dashed).
+ * - Renders the locked Flat 304 walls and windows (W3 highlight), the partitions and doors
+ *   as they stand now, the Main Door swing arc, and live furniture (ceiling cabinets dashed).
  * - Updates the camera / First-Person FOV cone at 60 FPS via requestAnimationFrame
  *   directly on an SVG <g> ref with ZERO React re-renders.
  * - Click anywhere inside Flat 304 to teleport / glide smoothly to that exact (x, z).
@@ -46,6 +86,7 @@ export const MiniMap2D: React.FC = () => {
   const catalogOpen = useModelStore((s) => s.catalogOpen);
   const requestTeleport = useModelStore((s) => s.requestTeleport);
   const setCameraMode = useModelStore((s) => s.setCameraMode);
+  const plan = usePlan();
 
   const [collapsed, setCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
@@ -158,7 +199,7 @@ export const MiniMap2D: React.FC = () => {
       targetZ = Math.max(0.28, Math.min(4.26, worldPt.y));
     }
 
-    const roomId = inferRoomFromPosition(targetX, targetZ);
+    const roomId = plan.roomAt(targetX, targetZ);
     setRipple({ id: Date.now(), x: targetX, z: targetZ });
 
     requestTeleport({
@@ -186,7 +227,7 @@ export const MiniMap2D: React.FC = () => {
       ? Math.max(-1.12, Math.min(0.55, worldPt.y))
       : Math.max(0.28, Math.min(4.26, worldPt.y));
 
-    const roomId = inferRoomFromPosition(targetX, targetZ);
+    const roomId = plan.roomAt(targetX, targetZ);
     setRipple({ id: Date.now(), x: targetX, z: targetZ });
 
     requestTeleport({
@@ -196,8 +237,8 @@ export const MiniMap2D: React.FC = () => {
     });
   };
 
-  const kitchenDoor = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_KITCHEN');
-  const bathDoor = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_BATH');
+  /** Rooms that no wall sets apart have no tint or label of their own */
+  const rooms = plan.rooms.filter((r) => !r.mergedWith);
 
   return (
     <div
@@ -298,7 +339,7 @@ export const MiniMap2D: React.FC = () => {
               />
 
               {/* Room Zones + Active Room Tint */}
-              {FRAMING_PLAN.rooms.map((room) => {
+              {rooms.map((room) => {
                 const isActive = activeRoom === room.id;
                 const w = room.bounds.maxX - room.bounds.minX;
                 const h = room.bounds.maxZ - room.bounds.minZ;
@@ -373,7 +414,7 @@ export const MiniMap2D: React.FC = () => {
               })}
 
               {/* AC Platforms #1 & #2 */}
-              {FRAMING_PLAN.windows.map((win) =>
+              {plan.windows.map((win) =>
                 win.hasAcPlatform && win.acPlatformBounds ? (
                   <rect
                     key={`ac-${win.id}`}
@@ -389,8 +430,8 @@ export const MiniMap2D: React.FC = () => {
                 ) : null
               )}
 
-              {/* Framing Plan Walls (Locked Structural, VBK, Interior, Glass) */}
-              {FRAMING_PLAN.walls.map((wall) => {
+              {/* Walls: locked Structural and VBK, then the movable partitions */}
+              {plan.walls.map((wall) => {
                 const isGlass = wall.category === 'glass_sliding_partition';
                 const isPartition = wall.category === 'interior_partition';
                 const isVbk = wall.category === 'vbk_wet_zone';
@@ -417,7 +458,7 @@ export const MiniMap2D: React.FC = () => {
               })}
 
               {/* Windows W1-W5 (with W3 Statutory Fixed Window Highlight) */}
-              {FRAMING_PLAN.windows.map((win) => {
+              {plan.windows.map((win) => {
                 const isW3 = win.isFixedStatutory;
                 const isVertical = Math.abs(win.start[0] - win.end[0]) < 0.05;
                 const offsetX = isVertical
@@ -492,116 +533,19 @@ export const MiniMap2D: React.FC = () => {
                 />
               </g>
 
-              {/* Kitchen Door (glass-sliding track + offset translucent glass panel) */}
-              <g>
-                <line
-                  x1={4.62}
-                  y1={0.7325}
-                  x2={5.3}
-                  y2={0.7325}
-                  stroke="#FAF7F2"
-                  strokeWidth={0.12}
-                />
-                {kitchenDoor?.doorStyle === 'glass-sliding' ? (
-                  <>
-                    {/* Top sliding track rail extending cleanly east */}
-                    <line
-                      x1={4.6}
-                      y1={0.79}
-                      x2={5.82}
-                      y2={0.79}
-                      stroke="#7A8F9B"
-                      strokeWidth={0.032}
-                      strokeDasharray="0.1 0.06"
-                    />
-                    {/* Offset translucent glass sliding door leaf */}
-                    <rect
-                      x={5.14}
-                      y={0.755}
-                      width={0.68}
-                      height={0.065}
-                      rx={0.015}
-                      fill="#CBE6F5"
-                      stroke="#4F7A94"
-                      strokeWidth={0.032}
-                    />
-                  </>
-                ) : (
-                  <path
-                    d="M 4.62 0.0525 A 0.68 0.68 0 0 1 5.3 0.7325"
-                    fill="none"
-                    stroke="#9C8E7F"
-                    strokeWidth={0.04}
-                    strokeDasharray="0.09 0.07"
+              {/* Every other door */}
+              {plan.doors.map((door) =>
+                door.id === 'DOOR_MAIN' ? null : (
+                  <DoorMarks
+                    key={door.id}
+                    door={door}
+                    thickness={plan.walls.find((w) => w.id === door.wallId)!.thickness}
                   />
-                )}
-              </g>
-
-              {/* Bathroom Door (wood-sliding track + offset pale-oak wood panel) */}
-              <g>
-                <line
-                  x1={4.4725}
-                  y1={1.16}
-                  x2={4.4725}
-                  y2={1.94}
-                  stroke="#FAF7F2"
-                  strokeWidth={0.12}
-                />
-                {bathDoor?.doorStyle === 'wood-sliding' ? (
-                  <>
-                    {/* Vertical sliding track rail along bath east wall */}
-                    <line
-                      x1={4.535}
-                      y1={0.58}
-                      x2={4.535}
-                      y2={1.94}
-                      stroke="#A07B56"
-                      strokeWidth={0.032}
-                      strokeDasharray="0.1 0.06"
-                    />
-                    {/* Offset warm pale-oak wood sliding door leaf */}
-                    <rect
-                      x={4.502}
-                      y={0.68}
-                      width={0.068}
-                      height={0.76}
-                      rx={0.015}
-                      fill="#DFC39D"
-                      stroke="#8A623C"
-                      strokeWidth={0.032}
-                    />
-                  </>
-                ) : (
-                  <path
-                    d="M 3.6925 1.16 A 0.78 0.78 0 0 0 4.4725 1.94"
-                    fill="none"
-                    stroke="#9C8E7F"
-                    strokeWidth={0.04}
-                    strokeDasharray="0.09 0.07"
-                  />
-                )}
-              </g>
-
-              {/* Master & Single Doorway Openings */}
-              <line
-                x1={2.08}
-                y1={2.045}
-                x2={2.84}
-                y2={2.045}
-                stroke="#FAF7F2"
-                strokeWidth={0.12}
-              />
-              <line
-                x1={2.1}
-                y1={2.2}
-                x2={2.1}
-                y2={3.1}
-                stroke="#FAF7F2"
-                strokeWidth={0.1}
-              />
+                )
+              )}
 
               {/* Room Labels */}
-              {FRAMING_PLAN.rooms.map((room) => {
+              {rooms.map((room) => {
                 const cx = (room.bounds.minX + room.bounds.maxX) * 0.5;
                 const cz = (room.bounds.minZ + room.bounds.maxZ) * 0.5;
                 return (
@@ -619,6 +563,20 @@ export const MiniMap2D: React.FC = () => {
                   </text>
                 );
               })}
+
+              {plan.extraZones.map((zone) => (
+                <text
+                  key={zone.id}
+                  x={(zone.bounds.minX + zone.bounds.maxX) * 0.5}
+                  y={(zone.bounds.minZ + zone.bounds.maxZ) * 0.5 + 0.1}
+                  textAnchor="middle"
+                  fill="#7A6F64"
+                  fontSize="0.28"
+                  className="pointer-events-none select-none"
+                >
+                  {zone.nameZh}
+                </text>
+              ))}
 
               {/* Teleport Click Ripple */}
               {ripple && (
