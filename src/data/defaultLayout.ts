@@ -98,7 +98,7 @@ export const INITIAL_FURNITURE: FurnitureInstance[] = [
     instanceId: 'inst-master-chair',
     catalogId: 'chair-ergo-cream',
     roomId: 'master',
-    position: [2.46, 0, 0.92],
+    position: [2.48, 0, 0.94],
     rotationY: FACING_NORTH,
     colorHex: '#EAE5DE',
   },

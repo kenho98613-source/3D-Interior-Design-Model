@@ -302,39 +302,70 @@ const COUNTER_DESK_D = 0.6;
 /** Lowest front that still opens above the duvet */
 const FRONT_LINE = PLATFORM_H + MATTRESS_H + 0.03;
 
-/** One 27-inch monitor on a jointed arm fixed to the wall at `wallZ`; nothing touches the counter. */
-function addWallMonitorArm(group: THREE.Group, x: number, y: number, wallZ: number) {
+/**
+ * Two monitors on folding arms that share one wall rail; nothing touches the counter. `right` is
+ * the side wall. The 27-inch screen sits in front of the seat and the 24-inch one turns in from
+ * its left. The rail stays right of the fixed window W3.
+ */
+function addWallMonitorArms(group: THREE.Group, right: number, y: number, wallZ: number) {
   const metal = makeMat('#D6D0C7', 0.28, 0.72);
+  const LINK = 0.21;
   const tube = (from: THREE.Vector3, to: THREE.Vector3) => {
     const mesh = addMesh(group, new THREE.CylinderGeometry(0.014, 0.014, from.distanceTo(to), 14), metal, [0, 0, 0]);
     mesh.position.copy(from).lerp(to, 0.5);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
   };
-  const shoulder = new THREE.Vector3(x, y, wallZ + 0.035);
-  const elbow = new THREE.Vector3(x - 0.2, y, wallZ + 0.075);
-  const mount = new THREE.Vector3(x, y, wallZ + 0.125);
+  const joint = (p: THREE.Vector3) =>
+    addMesh(group, new THREE.CylinderGeometry(0.022, 0.022, 0.05, 16), metal, [p.x, p.y, p.z]);
 
-  addMesh(group, box(0.09, 0.2, 0.02), metal, [x, y, wallZ + 0.01]);
-  tube(shoulder, elbow);
-  tube(elbow, mount);
-  for (const joint of [shoulder, elbow, mount]) {
-    addMesh(group, new THREE.CylinderGeometry(0.022, 0.022, 0.05, 16), metal, [joint.x, joint.y, joint.z]);
-  }
+  /** `bend` picks the side the elbow folds to */
+  const arm = (shoulderX: number, x: number, z: number, turn: number, w: number, h: number, bend: 1 | -1) => {
+    const shoulder = new THREE.Vector3(shoulderX, y, wallZ + 0.045);
+    const mount = new THREE.Vector3(x - Math.sin(turn) * 0.05, y, z - Math.cos(turn) * 0.05);
+    const reach = mount.clone().sub(shoulder);
+    const half = reach.length() / 2;
+    const out = Math.sqrt(Math.max(0, LINK * LINK - half * half));
+    const elbow = shoulder
+      .clone()
+      .lerp(mount, 0.5)
+      .add(new THREE.Vector3(reach.z, 0, -reach.x).normalize().multiplyScalar(out * bend));
+    tube(shoulder, elbow);
+    tube(elbow, mount);
+    [shoulder, elbow, mount].forEach(joint);
 
-  // 27-inch 16:9 panel
-  const screenW = 0.614;
-  const screenH = 0.365;
-  const z = wallZ + 0.17;
-  addMesh(group, box(0.1, 0.1, 0.02), metal, [x, y, z - 0.02]);
-  addMesh(group, box(screenW, screenH, 0.02), makeMat('#242220', 0.38, 0.45), [x, y, z]);
-  addMesh(
-    group,
-    box(screenW - 0.016, screenH - 0.016, 0.004),
-    makeMat('#2C333B', 0.18, 0.15, { emissive: '#3D4C5C', emissiveIntensity: 0.45 }),
-    [x, y, z + 0.011],
-    [0, 0, 0],
-    false,
-    false
+    const monitor = new THREE.Group();
+    monitor.position.set(x, y, z);
+    monitor.rotation.y = turn;
+    addMesh(monitor, box(0.1, 0.1, 0.03), metal, [0, 0, -0.024]);
+    addMesh(monitor, box(w, h, 0.02), makeMat('#242220', 0.38, 0.45), [0, 0, 0]);
+    addMesh(
+      monitor,
+      box(w - 0.016, h - 0.016, 0.004),
+      makeMat('#2C333B', 0.18, 0.15, { emissive: '#3D4C5C', emissiveIntensity: 0.45 }),
+      [0, 0, 0.011],
+      [0, 0, 0],
+      false,
+      false
+    );
+    group.add(monitor);
+  };
+
+  addMesh(group, box(0.46, 0.09, 0.025), metal, [right - 0.45, y, wallZ + 0.0125]);
+  const mainW = 0.614;
+  const mainX = right - mainW / 2 - 0.012;
+  const mainZ = wallZ + 0.27;
+  arm(right - 0.3, mainX, mainZ, 0, mainW, 0.365, 1);
+  const sideW = 0.54;
+  const turn = 0.48;
+  const hingeX = mainX - mainW / 2 - 0.012;
+  arm(
+    right - 0.62,
+    hingeX - (Math.cos(turn) * sideW) / 2,
+    mainZ + (Math.sin(turn) * sideW) / 2,
+    turn,
+    sideW,
+    0.32,
+    1
   );
 }
 
@@ -457,8 +488,8 @@ function buildBedDeskUnit(item: FurnitureCatalogItem, colorHex: string): THREE.G
     ]);
   }
 
-  // Centred on the seat; the unit stands 20 mm off the wall face
-  addWallMonitorArm(group, deskX, COUNTER_TOP + 0.36, back - 0.02);
+  // The unit stands 20 mm off the wall face
+  addWallMonitorArms(group, w / 2, COUNTER_TOP + 0.36, back - 0.02);
 
   // Keyboard, mouse, and a tray with perfume on the vanity
   const seatX = deskX;
