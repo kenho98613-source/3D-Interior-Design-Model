@@ -18,10 +18,14 @@ import {
   DEFAULT_2D_POSE,
   DEFAULT_3D_POSE,
   FP_EYE_HEIGHT,
+  FP_FOV_MAX,
+  FP_FOV_MIN,
+  FP_FOV_STEP,
   FP_KEY_TURN_SPEED,
   FP_MAX_PITCH,
   FP_PLAYER_RADIUS,
   FP_WALK_SPEED,
+  getFpVerticalFov,
   getRoom2DFocus,
   moveWithWallSlide,
   normalizeAngle,
@@ -856,11 +860,11 @@ export const CameraController: React.FC = () => {
       const mode = state.cameraMode;
 
       if (mode === 'fp') {
-        // Gentle optical zoom in FP mode (50..72 deg)
+        // Gentle optical zoom in FP mode (FP_FOV_MIN..FP_FOV_MAX)
         fpTargetFovRef.current = THREE.MathUtils.clamp(
-          fpTargetFovRef.current + (delta < 0 ? -5 : 5),
-          50,
-          72
+          fpTargetFovRef.current + (delta < 0 ? -FP_FOV_STEP : FP_FOV_STEP),
+          FP_FOV_MIN,
+          FP_FOV_MAX
         );
         return;
       }
@@ -1228,7 +1232,7 @@ export const CameraController: React.FC = () => {
       const keys = pressedKeysRef.current;
 
       // Smooth FOV interpolation to target First-Person interior FOV
-      const desiredFpFov = fpTargetFovRef.current;
+      const desiredFpFov = getFpVerticalFov(fpTargetFovRef.current, pCam.aspect);
       if (pCam.isPerspectiveCamera && Math.abs(pCam.fov - desiredFpFov) > 0.02) {
         pCam.fov = THREE.MathUtils.damp(pCam.fov, desiredFpFov, MODE_TRANSITION_LAMBDA, dt);
         pCam.updateProjectionMatrix();
@@ -1401,6 +1405,9 @@ export const CameraController: React.FC = () => {
     pose.y = camera.position.y;
     pose.z = camera.position.z;
     pose.mode = mode;
+    pose.horizontalFov = THREE.MathUtils.radToDeg(
+      2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(pCam.fov) / 2) * pCam.aspect)
+    );
 
     if (mode === 'fp') {
       pose.yaw = normalizeAngle(fpLookRef.current.currentYaw);

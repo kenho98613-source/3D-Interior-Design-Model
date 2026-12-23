@@ -801,31 +801,27 @@ export const HybridHUD: React.FC = () => {
           role="group"
           aria-label="畫面縮放與重設視角"
         >
-          {cameraMode !== 'fp' && (
-            <>
-              <button
-                type="button"
-                onClick={() => handleZoom(-1)}
-                style={{ touchAction: 'manipulation' }}
-                title="放大畫面 (+)"
-                aria-label="放大畫面"
-                className="flex h-9 w-9 items-center justify-center rounded-full text-cream-espresso transition active:scale-95 hover:bg-white/85"
-              >
-                <ZoomIn className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleZoom(1)}
-                style={{ touchAction: 'manipulation' }}
-                title="縮小畫面 (-)"
-                aria-label="縮小畫面"
-                className="flex h-9 w-9 items-center justify-center rounded-full text-cream-espresso transition active:scale-95 hover:bg-white/85"
-              >
-                <ZoomOut className="h-4 w-4" />
-              </button>
-              <div className="my-0.5 h-px w-5 bg-cream-sand/90" />
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() => handleZoom(-1)}
+            style={{ touchAction: 'manipulation' }}
+            title="放大畫面 (+)"
+            aria-label="放大畫面"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-cream-espresso transition active:scale-95 hover:bg-white/85"
+          >
+            <ZoomIn className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => handleZoom(1)}
+            style={{ touchAction: 'manipulation' }}
+            title="縮小畫面 (-)"
+            aria-label="縮小畫面"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-cream-espresso transition active:scale-95 hover:bg-white/85"
+          >
+            <ZoomOut className="h-4 w-4" />
+          </button>
+          <div className="my-0.5 h-px w-5 bg-cream-sand/90" />
           <button
             type="button"
             onClick={handleResetView}
