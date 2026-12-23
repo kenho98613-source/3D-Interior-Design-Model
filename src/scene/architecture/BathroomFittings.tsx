@@ -169,68 +169,62 @@ const BASIN_PROFILE = (
   ] as const
 ).map(([r, y]) => new THREE.Vector2(r, y));
 
-/** The marble top in one piece, seen from above (X, Z) */
-const SLAB_OUTLINE = new THREE.Shape(
-  (
-    [
-      [VANITY.minX, VANITY.backZ],
-      [VANITY.minX, VANITY.backZ - VANITY.depth],
-      [VANITY.stepX, VANITY.backZ - VANITY.depth],
-      [VANITY.stepX, VANITY.backZ - VANITY.shallowDepth],
-      [VANITY.maxX, VANITY.backZ - VANITY.shallowDepth],
-      [VANITY.maxX, VANITY.backZ],
-    ] as const
-  ).map(([x, z]) => new THREE.Vector2(x, z))
+/** The unit seen from above (X, Z), with its front and open ends set back by `inset` */
+function vanityOutline(inset: number): THREE.Shape {
+  const { minX, stepX, maxX, backZ, depth, shallowDepth, doorCornerR, stepCornerR } = VANITY;
+  const frontZ = backZ - depth + inset;
+  const shallowZ = backZ - shallowDepth + inset;
+  const shape = new THREE.Shape();
+  shape.moveTo(minX, backZ);
+  shape.lineTo(minX, frontZ);
+  const roundedCorner = (x: number, z: number, r: number) =>
+    shape.absarc(x - r, z + r, r, -Math.PI / 2, 0, false);
+  roundedCorner(stepX - inset, frontZ, stepCornerR - inset);
+  shape.lineTo(stepX - inset, shallowZ);
+  roundedCorner(maxX - inset, shallowZ, doorCornerR - inset);
+  shape.lineTo(maxX - inset, backZ);
+  return shape;
+}
+
+const VANITY_OUTLINES = { slab: vanityOutline(0), fronts: vanityOutline(0.012), carcass: vanityOutline(0.03) };
+
+/** A level slice of the unit between two heights */
+const VanitySlice: React.FC<{
+  outline: THREE.Shape;
+  y: readonly [number, number];
+  children: React.ReactNode;
+}> = ({ outline, y, children }) => (
+  <mesh position={[0, y[1], 0]} rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
+    <extrudeGeometry args={[outline, { depth: y[1] - y[0], bevelEnabled: false, curveSegments: 24 }]} />
+    {children}
+  </mesh>
 );
 
 /** Basin unit hung on the south wall, with one marble top over both depths and a wall-wide mirror */
 const Vanity: React.FC<{ ledIntensity: number }> = ({ ledIntensity }) => {
   const { marbleMap } = useArchitectureTextures();
-  const { minX, stepX, maxX, backZ, depth, shallowDepth, bottomY, slabT, topY } = VANITY;
+  const { minX, stepX, maxX, backZ, depth, bottomY, slabT, topY } = VANITY;
   const cream = FRAMING_PLAN.stylePalette.cabinetCreamHex;
   const bodyTop = topY - slabT;
   const frontZ = backZ - depth;
-  const shallowZ = backZ - shallowDepth;
   const basinX = (minX + stepX) / 2;
   const mirror = { x: [minX + 0.04, maxX - 0.04], y: [topY + 0.21, 2.1] } as const;
-  const parts = [
-    { x: [minX, stepX], z: frontZ, doors: 2 },
-    { x: [stepX, maxX], z: shallowZ, doors: 1 },
-  ] as const;
-
   return (
     <group name="bath-vanity">
-      {parts.map(({ x, z, doors }) => {
-        const w = (x[1] - x[0]) / doors;
-        return (
-          <group key={z}>
-            {/* Carcass, set back behind the fronts and under a shadow gap for opening them */}
-            <Block x={x} y={[bottomY, bodyTop]} z={[z + 0.03, backZ]} shadows>
-              <meshStandardMaterial color="#CFC4B4" roughness={0.6} />
-            </Block>
-            {Array.from({ length: doors }, (_, i) => (
-              <Block
-                key={i}
-                x={[x[0] + i * w + 0.002, x[0] + (i + 1) * w - 0.002]}
-                y={[bottomY, bodyTop - 0.018]}
-                z={[z + 0.012, z + 0.03]}
-                shadows
-              >
-                <meshStandardMaterial color={cream} roughness={0.4} />
-              </Block>
-            ))}
-          </group>
-        );
-      })}
-      {/* Side of the deep part, seen from the door */}
-      <Block x={[stepX - 0.018, stepX]} y={[bottomY, bodyTop]} z={[frontZ + 0.012, shallowZ + 0.03]} shadows>
+      {/* Fronts stop short of the top: the shadow gap is for opening them */}
+      <VanitySlice outline={VANITY_OUTLINES.carcass} y={[bottomY + 0.002, bodyTop]}>
+        <meshStandardMaterial color="#CFC4B4" roughness={0.6} />
+      </VanitySlice>
+      <VanitySlice outline={VANITY_OUTLINES.fronts} y={[bottomY, bodyTop - 0.018]}>
         <meshStandardMaterial color={cream} roughness={0.4} />
+      </VanitySlice>
+      {/* Gap between the two doors of the deep part */}
+      <Block x={[basinX - 0.002, basinX + 0.002]} y={[bottomY, bodyTop - 0.018]} z={[frontZ + 0.011, frontZ + 0.02]}>
+        <meshStandardMaterial color="#B9AE9F" roughness={0.75} />
       </Block>
-
-      <mesh position={[0, topY, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
-        <extrudeGeometry args={[SLAB_OUTLINE, { depth: slabT, bevelEnabled: false }]} />
+      <VanitySlice outline={VANITY_OUTLINES.slab} y={[bodyTop, topY]}>
         <meshStandardMaterial map={marbleMap} color="#FFFFFF" roughness={0.16} metalness={0.03} />
-      </mesh>
+      </VanitySlice>
 
       {/* Vessel basin, tap behind it */}
       <mesh position={[basinX, topY, frontZ + 0.18]} scale={[1.4, 1, 1]} castShadow receiveShadow>

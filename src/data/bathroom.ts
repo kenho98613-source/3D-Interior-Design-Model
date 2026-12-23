@@ -18,6 +18,9 @@ export const VANITY = {
   backZ: BATH.maxZ,
   depth: 0.4,
   shallowDepth: 0.1,
+  /** Rounded front corners, so nobody knocks into them: at the door, and where the deep part ends */
+  doorCornerR: 0.08,
+  stepCornerR: 0.06,
   /** Underside of the cabinet, clear of the floor */
   bottomY: 0.34,
   slabT: 0.03,
