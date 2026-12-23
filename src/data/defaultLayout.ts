@@ -175,12 +175,12 @@ export const INITIAL_FURNITURE: FurnitureInstance[] = [
     colorHex: '#F4EFE8',
   },
 
-  // Kitchen (X: 4.49..6.165, Z: -1.375..0.69)
+  // Right of the main door, against the kitchen's south wall
   {
     instanceId: 'inst-kitchen-fridge',
     catalogId: 'fridge-slim-2door',
-    roomId: 'kitchen',
-    position: [5.865, 0, -1.08],
+    roomId: 'living',
+    position: [5.86, 0, 1.075],
     rotationY: FACING_WEST,
     colorHex: '#F4EFE8',
   },

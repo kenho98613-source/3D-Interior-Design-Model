@@ -4,114 +4,9 @@ import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { FRAMING_PLAN, SURVEY, useModelStore } from '../../store/useModelStore';
 import { useArchitectureTextures } from './materials';
-import { clickIsForFurniture, WallMaterial } from './WallMaterial';
-
-const BATH = { minX: 2.965, maxX: 4.425, minZ: 0.005, maxZ: 1.995 };
-const TILE_T = 0.008;
-
-/** Tiles on the inside of the bathroom walls, left open where window W4 is */
-const BathTiles: React.FC = () => {
-  const height = FRAMING_PLAN.netCeilingHeightM;
-  const w4 = FRAMING_PLAN.windows.find((w) => w.id === 'W4')!;
-  const [left, right] = [w4.start[0], w4.end[0]];
-  const head = w4.sillHeight + w4.height;
-  const width = BATH.maxX - BATH.minX;
-  const midZ = (BATH.minZ + BATH.maxZ) / 2;
-  /** [x from, x to, y from, y to] on the north wall */
-  const north = [
-    [left, right, 0, w4.sillHeight],
-    [left, right, head, height],
-    [right, BATH.maxX, 0, height],
-  ];
-  return (
-    <group name="bath-wall-tiles">
-      <mesh position={[BATH.minX, height / 2, midZ]} receiveShadow>
-        <boxGeometry args={[TILE_T, height, BATH.maxZ - BATH.minZ]} />
-        <WallMaterial tiled />
-      </mesh>
-      {north.map(([x0, x1, y0, y1], i) => (
-        <mesh key={i} position={[(x0 + x1) / 2, (y0 + y1) / 2, 0.008]} receiveShadow>
-          <boxGeometry args={[x1 - x0, y1 - y0, TILE_T]} />
-          <WallMaterial tiled />
-        </mesh>
-      ))}
-      <mesh position={[BATH.minX + width / 2, height / 2, BATH.maxZ - 0.003]} receiveShadow>
-        <boxGeometry args={[width, height, TILE_T]} />
-        <WallMaterial tiled />
-      </mesh>
-    </group>
-  );
-};
-
-/** Outline of the shower on the official plan: NE corner of the bathroom, with one corner cut off */
-const SHOWER_OUTLINE = [
-  [3.614, 0.012],
-  [3.614, 0.615],
-  [3.88, 0.89],
-  [4.421, 0.89],
-] as const;
-const SHOWER_GLASS_H = 2.08;
-
-/** Glass shower cubicle, with the rain shower on the east wall */
-const ShowerCubicle: React.FC = () => (
-  <group name="bath-shower-cubicle">
-    {SHOWER_OUTLINE.slice(1).map(([x1, z1], i) => {
-      const [x0, z0] = SHOWER_OUTLINE[i];
-      const length = Math.hypot(x1 - x0, z1 - z0);
-      return (
-        <group
-          key={i}
-          position={[(x0 + x1) / 2, 0, (z0 + z1) / 2]}
-          rotation={[0, -Math.atan2(z1 - z0, x1 - x0), 0]}
-        >
-          <mesh position={[0, 0.025, 0]} receiveShadow>
-            <boxGeometry args={[length + 0.015, 0.05, 0.045]} />
-            <meshStandardMaterial color="#DDD6CC" roughness={0.45} />
-          </mesh>
-          <mesh position={[0, 0.05 + SHOWER_GLASS_H / 2, 0]} userData={{ showerGlass: true }}>
-            <boxGeometry args={[length - 0.01, SHOWER_GLASS_H, 0.012]} />
-            <meshPhysicalMaterial
-              color="#F4F8F7"
-              transparent
-              opacity={0.28}
-              roughness={0.06}
-              metalness={0.05}
-              depthWrite={false}
-            />
-          </mesh>
-          <mesh position={[0, 0.06 + SHOWER_GLASS_H, 0]}>
-            <boxGeometry args={[length + 0.008, 0.018, 0.02]} />
-            <meshStandardMaterial color="#C8B296" roughness={0.28} metalness={0.72} />
-          </mesh>
-          {/* The cut corner is the door */}
-          {i === 1 && (
-            <mesh position={[length / 2 - 0.06, 1.05, 0.02]}>
-              <boxGeometry args={[0.014, 0.3, 0.018]} />
-              <meshStandardMaterial color="#C8B296" roughness={0.25} metalness={0.78} />
-            </mesh>
-          )}
-        </group>
-      );
-    })}
-    {/* Floor drain, riser, arm and shower head */}
-    <mesh position={[4.24, 0.008, 0.45]}>
-      <boxGeometry args={[0.07, 0.006, 0.62]} />
-      <meshStandardMaterial color="#B4AFA8" roughness={0.3} metalness={0.75} />
-    </mesh>
-    {(
-      [
-        { at: [4.39, 1.56, 0.44], args: [0.01, 0.01, 1.15, 10], turn: 0 },
-        { at: [4.24, 2.12, 0.44], args: [0.01, 0.01, 0.3, 10], turn: Math.PI / 2 },
-        { at: [4.12, 2.09, 0.44], args: [0.11, 0.11, 0.016, 20], turn: 0 },
-      ] as const
-    ).map(({ at, args, turn }, i) => (
-      <mesh key={i} position={[at[0], at[1], at[2]]} rotation={[0, 0, turn]}>
-        <cylinderGeometry args={[args[0], args[1], args[2], args[3]]} />
-        <meshStandardMaterial color="#C8B296" roughness={0.25} metalness={0.78} />
-      </mesh>
-    ))}
-  </group>
-);
+import { clickIsForFurniture } from './WallMaterial';
+import { BathroomFittings } from './BathroomFittings';
+import { KitchenCorner } from './KitchenCorner';
 
 export const WetZonesAndMillwork: React.FC = () => {
   const cameraMode = useModelStore((s) => s.cameraMode);
@@ -152,7 +47,7 @@ export const WetZonesAndMillwork: React.FC = () => {
       {/* 2. CONCRETE VBK ENCLOSED KITCHEN (X: 4.49..6.165, Z: -1.375..0.69)    */}
       {/*    Swapped layout: Induction Hob+Hood (North), Sink+Faucet (East),    */}
       {/*    Front-Loading Washer to RIGHT of sink under extended countertop    */}
-      {/*    & full-wall upper hanging cabinets + 3000K LED, Fridge in NE       */}
+      {/*    & full-wall upper hanging cabinets + 3000K LED, joined in the NE   */}
       {/* ===================================================================== */}
       <group
         name="vbk-kitchen-interior"
@@ -217,15 +112,8 @@ export const WetZonesAndMillwork: React.FC = () => {
           />
         </mesh>
 
-        {/* --- NORTH-EAST CORNER (X: 5.58..6.15, Z: -1.36..-0.80): fridge alcove. The fridge itself is
-             movable furniture (`inst-kitchen-fridge`); only the bridge cabinet above is fixed --- */}
-        <group position={[5.865, 0, -1.08]}>
-          {/* Seamless overhead cream bridge cabinet above fridge (Y = 1.86..2.50) */}
-          <mesh position={[0, 2.18, 0]} castShadow>
-            <boxGeometry args={[0.57, 0.64, 0.56]} />
-            <meshStandardMaterial color={cabCream} roughness={0.4} />
-          </mesh>
-        </group>
+        {/* --- NORTH-EAST CORNER (X: 5.57..6.15, Z: -1.37..-0.79) --- */}
+        <KitchenCorner ledIntensity={ledIntensity} />
 
         {/* --- EAST RUN (X: 5.58..6.15, Z: -0.79..0.685 — ALL THE WAY TO SOUTH WALL EDGE) --- */}
         {/* Sink Base Cabinet (Z = -0.79..0.02, leaving floor cavity Z = 0.02..0.635 for washing machine!) */}
@@ -370,71 +258,11 @@ export const WetZonesAndMillwork: React.FC = () => {
           notifyLockedElement(
             'VBK_BATHROOM',
             '浴室預製濕區 (Concrete VBK 1.47×2.00m)',
-            '浴室屬房委會預製混凝土組件（Concrete VBK），去水位及結構牆均不可拆改。'
+            '牆身、門洞及 W4 窗已鎖定。座廁、洗手盆及企缸跟你的設計擺位，與官方圖則不同；去水改位要先經管理處及持牌水喉匠確認。'
           );
         }}
       >
-        {/* Warm ceramic wall tile linings strictly inside bathroom faces */}
-        <BathTiles />
-
-        <ShowerCubicle />
-
-        {/* Ceramic toilet under window W4, where the official plan has it */}
-        <group position={[3.288, 0, 0.36]}>
-          <RoundedBox args={[0.38, 0.78, 0.18]} radius={0.025} smoothness={3} position={[0, 0.39, -0.22]} castShadow>
-            <meshStandardMaterial color="#F8F6F2" roughness={0.18} />
-          </RoundedBox>
-          <RoundedBox args={[0.36, 0.4, 0.46]} radius={0.08} smoothness={3} position={[0, 0.2, 0.06]} castShadow receiveShadow>
-            <meshStandardMaterial color="#F9F7F3" roughness={0.16} />
-          </RoundedBox>
-          <RoundedBox args={[0.35, 0.032, 0.43]} radius={0.016} smoothness={2} position={[0, 0.415, 0.06]}>
-            <meshStandardMaterial color="#FCFAF7" roughness={0.2} />
-          </RoundedBox>
-          <mesh position={[0, 0.785, -0.22]}>
-            <cylinderGeometry args={[0.028, 0.028, 0.01, 14]} />
-            <meshStandardMaterial color="#C8B296" roughness={0.28} metalness={0.75} />
-          </mesh>
-        </group>
-
-        {/* Floating Matte-Cream Vanity + Vessel Basin + Warm Backlit Round Mirror */}
-        <group position={[3.19, 0, 1.54]}>
-          <RoundedBox args={[0.42, 0.44, 0.76]} radius={0.014} smoothness={2} position={[0, 0.58, 0]} castShadow receiveShadow>
-            <meshStandardMaterial color={cabCream} roughness={0.4} />
-          </RoundedBox>
-          <mesh position={[0, 0.815, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.44, 0.032, 0.78]} />
-            <meshStandardMaterial color="#F4F0E8" roughness={0.25} />
-          </mesh>
-          <mesh position={[0.02, 0.885, 0]} scale={[0.85, 1, 1.25]} castShadow>
-            <cylinderGeometry args={[0.16, 0.13, 0.11, 20]} />
-            <meshStandardMaterial color="#FAF8F4" roughness={0.16} />
-          </mesh>
-          <mesh position={[-0.14, 0.94, 0]}>
-            <cylinderGeometry args={[0.013, 0.016, 0.22, 12]} />
-            <meshStandardMaterial color="#C8B296" roughness={0.25} metalness={0.78} />
-          </mesh>
-          <mesh position={[-0.08, 1.03, 0]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.01, 0.01, 0.11, 10]} />
-            <meshStandardMaterial color="#C8B296" roughness={0.25} metalness={0.78} />
-          </mesh>
-
-          {/* Backlit Round Vanity Mirror */}
-          <group position={[-0.2, 1.48, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <mesh position={[0, 0, -0.008]}>
-              <ringGeometry args={[0.275, 0.315, 36]} />
-              <meshStandardMaterial
-                color="#FFF3D9"
-                emissive="#FFDC9F"
-                emissiveIntensity={ledIntensity * 1.2}
-                toneMapped={false}
-              />
-            </mesh>
-            <mesh position={[0, 0, 0.006]}>
-              <circleGeometry args={[0.295, 36]} />
-              <meshStandardMaterial color="#E6ECEC" roughness={0.05} metalness={0.9} />
-            </mesh>
-          </group>
-        </group>
+        <BathroomFittings ledIntensity={ledIntensity} />
       </group>
 
       {/* ===================================================================== */}
