@@ -3,6 +3,8 @@ import { BUILT_IN_CATALOG_ITEMS } from '../data/builtInCatalog';
 import { INITIAL_FURNITURE } from '../data/defaultLayout';
 import { INITIAL_INTERIOR } from '../data/defaultInterior';
 import { FRAMING_PLAN, SURVEY } from '../data/plan';
+import { STORAGE_CATALOG_ITEMS } from '../data/storageCatalog';
+import { alignToCabinets } from '../furniture/magnet';
 import { FLOATING_TV_BASE_Y, resized, settle } from '../furniture/placement';
 import { planFor, type LivePlan } from '../interior/livePlan';
 import type {
@@ -17,71 +19,13 @@ import type {
   MeasurementItem,
   RoomId,
   SelectedPart,
+  SizeLimits,
   TeleportRequest,
   UserCameraState,
   Vec3Tuple,
 } from '../types/model';
 
 export { FRAMING_PLAN, INITIAL_FURNITURE, INITIAL_INTERIOR, SURVEY };
-
-/**
- * Shared exact millimeter coordinate contract for the upgraded TV Feature Wall
- * (Bathroom south wall Z = 2.085, X = 2.855..4.515, total span 1,660 mm):
- * - Zero overlap with Master Bedroom door (X <= 2.84) or Foyer passage (X > 4.515)
- * - Full-span 3-door horizontal overhead hanging cabinet (Y = 1.94..2.52)
- * - Symmetrical Left & Right 350 mm glass model/toy display cabinets (4 display tiers, 3000K LED)
- * - 960 mm Center TV Bay housing oak slats + 940 mm rounded floating TV console (top datum Y = 0.58)
- */
-export const TV_WALL_MILLWORK = Object.freeze({
-  wallBackZ: 2.085,
-  frontZ: 2.405,
-  depth: 0.32,
-  ceilingY: 2.52,
-  spanMinX: 2.855,
-  spanMaxX: 4.515,
-  totalWidth: 1.66,
-  centerX: 3.685,
-  overhead: {
-    minX: 2.855,
-    maxX: 4.515,
-    width: 1.66,
-    minY: 1.94,
-    maxY: 2.52,
-    height: 0.58,
-    doorCount: 3,
-  },
-  leftGlassCabinet: {
-    minX: 2.855,
-    maxX: 3.205,
-    width: 0.35,
-    minY: 0,
-    maxY: 1.94,
-    baseDrawerMaxY: 0.58,
-    shelfYs: [0.58, 0.92, 1.26, 1.6] as readonly number[],
-  },
-  rightGlassCabinet: {
-    minX: 4.165,
-    maxX: 4.515,
-    width: 0.35,
-    minY: 0,
-    maxY: 1.94,
-    baseDrawerMaxY: 0.58,
-    shelfYs: [0.58, 0.92, 1.26, 1.6] as readonly number[],
-  },
-  centerTvBay: {
-    minX: 3.205,
-    maxX: 4.165,
-    width: 0.96,
-    centerX: 3.685,
-    maxY: 1.94,
-    consoleWidth: 0.94,
-    consoleDepth: 0.32,
-    consoleHeight: 0.3,
-    consoleBaseY: FLOATING_TV_BASE_Y,
-    consoleTopY: 0.58,
-    consoleCenterZ: 2.255,
-  },
-});
 
 /**
  * Shared 60fps mutable camera pose reference (updated inside R3F useFrame,
@@ -179,6 +123,17 @@ export const DEFAULT_PLUGINS: FurniturePlugin[] = [
     descriptionZh: '窄身雙門、法式三門及復古迷你三款雪櫃，可放廚房或客飯廳。',
   },
   {
+    id: 'plugin-tv-entry',
+    name: 'TV Wall & Entry Cabinets',
+    nameZh: '電視牆及玄關櫃插件包',
+    version: '1.0.0',
+    author: 'Ko Hei 304 Swarm Studio',
+    sourceType: 'procedural',
+    enabled: true,
+    categories: ['cabinet', 'wardrobe', 'decor'],
+    descriptionZh: '電視牆長吊櫃、左右玻璃展示櫃及木格柵背板，另有六款兼顧擺設與收納的玄關櫃，全部可移動及調校尺寸。',
+  },
+  {
     id: 'custom-glb-loader',
     name: 'External GLB / GLTF Loader',
     nameZh: '外部 GLB / GLTF 模型外掛載入器',
@@ -190,6 +145,8 @@ export const DEFAULT_PLUGINS: FurniturePlugin[] = [
     descriptionZh: '支援隨時匯入本地或遠端 .glb / .gltf 品牌傢私模型，自動貼地對齊並套用 Framing Plan 防穿牆碰撞。',
   },
 ];
+
+const TV_CONSOLE_LIMITS: SizeLimits = { width: [0.8, 2.4], depth: [0.25, 0.5] };
 
 export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
   // --- SOFAS ---
@@ -321,6 +278,7 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     category: 'tv_console',
     roomHint: 'living',
     dimensions: { width: 0.94, depth: 0.32, height: 0.3 },
+    sizeLimits: TV_CONSOLE_LIMITS,
     defaultColor: '#F4EFE8',
     swatches: [
       { id: 'cream-oak', nameZh: '奶白配淺橡木面', hex: '#F4EFE8', roughness: 0.35 },
@@ -329,7 +287,7 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     estimatedPriceHKD: [4500, 7800],
     sourceType: 'procedural',
     generatorKey: 'tv_floating_rounded',
-    descriptionZh: '嵌入左右玻璃展示櫃中央 960mm 電視位之 R60 圓角懸浮地櫃，枱面齊平兩側下櫃線。',
+    descriptionZh: 'R60 圓角懸浮地櫃連掛牆電視，枱面高 580 mm，與玻璃展示櫃的下櫃齊平。預設闊度剛好放入兩個玻璃櫃之間。',
     tags: ['參考圖同款', '懸空防撞'],
   },
   {
@@ -340,6 +298,7 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     category: 'tv_console',
     roomHint: 'living',
     dimensions: { width: 0.94, depth: 0.32, height: 0.4 },
+    sizeLimits: TV_CONSOLE_LIMITS,
     defaultColor: '#D6B68E',
     swatches: [
       { id: 'oak', nameZh: '天然白橡木', hex: '#D6B68E', roughness: 0.56 },
@@ -348,7 +307,7 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     estimatedPriceHKD: [4200, 6900],
     sourceType: 'procedural',
     generatorKey: 'tv_slatted_low',
-    descriptionZh: '細密條子透氣門板，完美嵌入電視牆左右玻璃展示櫃中央，隱藏機頂盒與音響。',
+    descriptionZh: '細密條子透氣門板，隱藏機頂盒與音響。預設闊度剛好放入兩個玻璃展示櫃之間。',
     tags: ['透氣格柵', '大收納'],
   },
 
@@ -981,7 +940,7 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     pluginId: 'plugin-helper-modular',
     nameZh: '玄關奶油鞋櫃連原木兔仔展示格',
     nameEn: 'Entryway Bunny Shoe Cabinet with Niche',
-    category: 'helper',
+    category: 'cabinet',
     roomHint: 'helper',
     dimensions: { width: 0.42, depth: 0.36, height: 2.15 },
     defaultColor: '#F4EFE8',
@@ -1010,6 +969,7 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
   },
 
   ...BUILT_IN_CATALOG_ITEMS,
+  ...STORAGE_CATALOG_ITEMS,
 ];
 
 /** Height off the floor that a newly placed piece starts at. */
@@ -1480,8 +1440,16 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     if (!item) return;
 
     const snap = state.snapGridMeters;
-    const snappedX = snap > 0 ? Math.round(nextPos[0] / snap) * snap : nextPos[0];
-    const snappedZ = snap > 0 ? Math.round(nextPos[2] / snap) * snap : nextPos[2];
+    const [wishedX, , wishedZ] = nextPos;
+    const aligned = alignToCabinets(
+      target,
+      item,
+      { x: wishedX, z: wishedZ },
+      state.furniture,
+      state.catalogItems
+    );
+    const snappedX = aligned.x ?? (snap > 0 ? Math.round(wishedX / snap) * snap : wishedX);
+    const snappedZ = aligned.z ?? (snap > 0 ? Math.round(wishedZ / snap) * snap : wishedZ);
 
     const moved = place({ ...target, position: [snappedX, nextPos[1], snappedZ] }, item, planFor(state.interior));
 

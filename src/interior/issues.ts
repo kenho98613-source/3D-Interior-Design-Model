@@ -69,15 +69,13 @@ export const endNames = (axis: 'x' | 'z'): { start: string; end: string } =>
 export function wallIssues(
   interior: InteriorLayout,
   wall: PartitionWall,
-  footprints: readonly Footprint[],
-  tvWall: Rect
+  footprints: readonly Footprint[]
 ): string[] {
   const plan = planFor(interior);
   const issues: string[] = [];
   const pieces = solidRuns(wall).map((run) => runRect(wall, run));
   const hits = footprints.filter((f) => pieces.some((p) => overlaps(p, f.rect, TOLERANCE_M)));
   if (hits.length > 0) issues.push(`牆身穿過${names(hits)}，要移開傢俬。`);
-  if (pieces.some((p) => overlaps(p, tvWall, TOLERANCE_M))) issues.push('牆身穿過電視牆的訂造櫃。');
 
   const { axis, from } = spanOf(wall);
   const outer = partitionRect(wall);
@@ -122,8 +120,7 @@ export function shortDoorName(door: DoorOpening): string {
 export function doorIssues(
   interior: InteriorLayout,
   door: DoorOpening,
-  footprints: readonly Footprint[],
-  tvWall: Rect
+  footprints: readonly Footprint[]
 ): string[] {
   const { leaf } = door;
   const plan = planFor(interior);
@@ -162,7 +159,7 @@ export function doorIssues(
   const blocks = plan.walls
     .filter((other) => other.id !== wall.id)
     .map((other) => wallRect(other));
-  if (motion === 'hinged' && (blocks.some((b) => overlaps(travel, b, 0.05)) || overlaps(travel, tvWall, TOLERANCE_M))) {
+  if (motion === 'hinged' && blocks.some((b) => overlaps(travel, b, 0.05))) {
     issues.push('開門時會撞到旁邊的牆身，打唔開九十度。');
   }
   return issues;

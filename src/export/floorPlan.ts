@@ -34,17 +34,9 @@ export const DOOR_COLOURS: Readonly<Record<DoorFinish, { fill: string; line: str
 
 type Point = [number, number];
 
-export interface TvMillworkFootprint {
-  spanMinX: number;
-  spanMaxX: number;
-  wallBackZ: number;
-  frontZ: number;
-}
-
 export interface FloorPlanInput {
   plan: LivePlan;
   lines: readonly BomLine[];
-  tvMillwork: TvMillworkFootprint;
   dateLabel: string;
 }
 
@@ -310,7 +302,7 @@ interface PlacedPiece {
   isHung: boolean;
 }
 
-export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorPlanInput): string {
+export function buildFloorPlanSvg({ plan, lines, dateLabel }: FloorPlanInput): string {
   const out: string[] = [];
   const wallRects = new Map(plan.walls.map((w) => [w.id, wallRect(w)]));
   const wallOf = (id: string): Rect => {
@@ -332,17 +324,10 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
   const kitchen = roomOf('kitchen').bounds;
   const bath = roomOf('bath').bounds;
 
-  // ---- Floor and fixed millwork ----
+  // ---- Floor ----
   out.push(planRect({ minX: 0, maxX: envelope.maxX, minZ: 0, maxZ: envelope.hallMaxZ }, 'fill="#FBF9F5"'));
   out.push(planRect(kitchen, 'fill="#F3EFE8"'));
   out.push(planRect(bath, 'fill="#F3EFE8"'));
-  const tv: Rect = {
-    minX: tvMillwork.spanMinX,
-    maxX: tvMillwork.spanMaxX,
-    minZ: tvMillwork.wallBackZ,
-    maxZ: tvMillwork.frontZ,
-  };
-  out.push(planRect(tv, 'fill="#EFE7DB" stroke="#A08B73" stroke-width="0.2" stroke-dasharray="1.2 0.8"'));
 
   // ---- Furniture: rugs at the bottom, then large pieces before small ones ----
   const pieces: PlacedPiece[] = lines
@@ -379,7 +364,7 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
     out.push(planRect(wallOf(w.id), `fill="${fill}"`));
   }
 
-  const obstacles: Rect[] = [tv];
+  const obstacles: Rect[] = [];
   const label = (x: number, z: number, value: string, vertical = false, fill = INK) => {
     const size = 2.3;
     const w = textWidth(value, size) + 1;
@@ -449,7 +434,6 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
     const z = vertical ? cz : normal[1] * away < 0 ? r.minZ - 0.09 : r.maxZ + 0.09;
     labels.push(label(x, z, `${name} ${width}`, vertical));
   }
-  labels.push(label((tv.minX + tv.maxX) / 2, tv.minZ + 0.07, `電視牆訂造櫃 ${fmt(mm(tv.maxX - tv.minX))} × ${fmt(mm(tv.maxZ - tv.minZ))}`, false, '#7A654D'));
 
   // ---- Room labels: the spot in each room that hides the least furniture ----
   const roomLabels: string[] = [];
@@ -479,7 +463,13 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
   // ---- Numbered markers, kept off labels, other markers and overlapping smaller pieces ----
   const markers: string[] = [];
   const markerSize = 4.4;
-  pieces.forEach((p, i) => {
+  // Pieces thinner than a marker have the least choice of where to put it, so they go first
+  const isThin = ({ box }: (typeof pieces)[number]) =>
+    Math.min(box.maxX - box.minX, box.maxZ - box.minZ) < markerSize / MM_PER_M;
+  const byChoice = pieces
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => Number(isThin(b.p)) - Number(isThin(a.p)));
+  byChoice.forEach(({ p, i }) => {
     const mid: Point = [(p.box.minX + p.box.maxX) / 2, (p.box.minZ + p.box.maxZ) / 2];
     const [x, z] = bestPoint(p.box, (cx, cz) => {
       const box = centred(cx, cz, markerSize, markerSize);

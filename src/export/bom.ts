@@ -18,7 +18,8 @@ const CATEGORY_LABEL_ZH: Record<FurnitureCategory, string> = {
   vanity: '梳妝台',
   chair: '座椅／梳妝凳',
   dining: '餐枱',
-  helper: '玄關／工人區',
+  helper: '工人區',
+  cabinet: '玄關櫃／展示櫃',
   lighting: '燈飾',
   decor: '裝飾／綠植',
   coffee_table: '茶几',
@@ -161,7 +162,7 @@ export function buildBomCsv(lines: readonly BomLine[], plan: FramingPlanSpec): s
   ]);
   rows.push([]);
   rows.push(['備註：價錢為 Catalog 參考價範圍，並非正式報價。']);
-  rows.push(['備註：本清單只包括可移動擺放的傢俬，不包括電視牆訂造櫃、廚櫃、嵌入式廚房電器、潔具及間隔牆／趟門工程。']);
+  rows.push(['備註：本清單只包括可移動擺放的傢俬，不包括廚櫃、嵌入式廚房電器、潔具及間隔牆／趟門工程。']);
 
   return '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

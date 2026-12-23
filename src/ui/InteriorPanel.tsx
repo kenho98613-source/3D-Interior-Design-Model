@@ -34,24 +34,16 @@ import {
   sideClearances,
   turnWall,
 } from '../interior/edit';
-import { doorFrame, HALL, spanOf, thicknessOf, type Rect } from '../interior/geometry';
+import { doorFrame, HALL, spanOf, thicknessOf } from '../interior/geometry';
 import { doorIssues, endNames, footprintsOf, shortDoorName, wallIssues } from '../interior/issues';
 import { partitionDoorId } from '../interior/livePlan';
 import {
   INITIAL_INTERIOR,
-  TV_WALL_MILLWORK,
   useModelStore,
   usePlan,
 } from '../store/useModelStore';
 import type { DoorLeaf, DoorOpening, InteriorLayout, PartitionWall } from '../types/model';
 import { SizeRow } from './SizeControls';
-
-const TV_WALL: Rect = {
-  minX: TV_WALL_MILLWORK.spanMinX,
-  maxX: TV_WALL_MILLWORK.spanMaxX,
-  minZ: TV_WALL_MILLWORK.wallBackZ,
-  maxZ: TV_WALL_MILLWORK.frontZ,
-};
 
 const toMm = (m: number) => Math.round(m * 1000);
 const fmt = (m: number) => toMm(m).toLocaleString('en-US');
@@ -208,7 +200,7 @@ const WallPanel: React.FC<{ wall: PartitionWall }> = ({ wall }) => {
   return (
     <div className="space-y-3">
       <Header title={wall.label} note={`長 ${fmt(to - from)} mm · 厚 ${fmt(half * 2)} mm`} />
-      <Issues items={wallIssues(interior, wall, footprints, TV_WALL)} />
+      <Issues items={wallIssues(interior, wall, footprints)} />
 
       <section className={CARD} aria-label="牆身位置">
         <SizeRow
@@ -382,7 +374,7 @@ const DoorPanel: React.FC<{ door: DoorOpening; leaf: DoorLeaf; wall: PartitionWa
         title={shortDoorName(door)}
         note={`${doorStyleOf(leaf.style).nameZh} · 闊 ${fmt(door.width)} mm`}
       />
-      <Issues items={doorIssues(interior, door, footprints, TV_WALL)} />
+      <Issues items={doorIssues(interior, door, footprints)} />
 
       {motion !== 'none' && (
         <section className={`${CARD} space-y-2`} aria-label="開門方向">

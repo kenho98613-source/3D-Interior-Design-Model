@@ -3,7 +3,7 @@ import { FileSpreadsheet, Ruler } from 'lucide-react';
 import { buildBomCsv, buildBomLines } from '../export/bom';
 import { downloadBlob, localDateStamp, svgToPngBlob } from '../export/download';
 import { buildFloorPlanSvg, SHEET } from '../export/floorPlan';
-import { currentPlan, TV_WALL_MILLWORK, useModelStore } from '../store/useModelStore';
+import { currentPlan, useModelStore } from '../store/useModelStore';
 
 /** A3 at about 254 dpi */
 const PNG_PX_PER_MM = 10;
@@ -37,7 +37,6 @@ export const ExportMenuItems: React.FC<ExportMenuItemsProps> = ({ onDone }) => {
       const svg = buildFloorPlanSvg({
         plan: currentPlan(),
         lines: currentLines(),
-        tvMillwork: TV_WALL_MILLWORK,
         dateLabel: date,
       });
       const png = await svgToPngBlob(svg, SHEET.width * PNG_PX_PER_MM, SHEET.height * PNG_PX_PER_MM);

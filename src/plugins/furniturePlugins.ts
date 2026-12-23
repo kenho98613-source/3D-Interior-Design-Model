@@ -8,7 +8,9 @@ import type {
 } from '../types/model';
 import { BUILTIN_PROCEDURAL_BUILDERS } from './proceduralBuilders';
 import { BUILT_IN_ITEM_BUILDERS } from './builtInItemBuilders';
+import { ENTRY_CABINET_BUILDERS } from './entryCabinetBuilders';
 import { EXPANDED_PROCEDURAL_BUILDERS } from './expandedBuilders';
+import { TV_WALL_BUILDERS } from './tvWallBuilders';
 
 /**
  * Extensible Furniture Plugin Registry, Parametric Item Creator & GLB Runtime Loader
@@ -34,6 +36,7 @@ export const CATEGORY_DEFAULT_GENERATOR: Record<FurnitureCategory, string> = {
   dining: 'dining_foldable',
   rug: 'rug_rect',
   helper: 'helper_loft_bed',
+  cabinet: 'entry_tall_niche',
   lighting: 'lamp_floor_pleated',
   decor: 'plant_olive',
   coffee_table: 'table_pedestal',
@@ -49,7 +52,11 @@ for (const [key, builder] of Object.entries(BUILTIN_PROCEDURAL_BUILDERS)) {
 for (const [key, builder] of Object.entries(EXPANDED_PROCEDURAL_BUILDERS)) {
   builderRegistry.set(key, builder);
 }
-for (const [key, builder] of Object.entries(BUILT_IN_ITEM_BUILDERS)) {
+for (const [key, builder] of Object.entries({
+  ...BUILT_IN_ITEM_BUILDERS,
+  ...TV_WALL_BUILDERS,
+  ...ENTRY_CABINET_BUILDERS,
+})) {
   builderRegistry.set(key, builder);
 }
 if (BUILTIN_PROCEDURAL_BUILDERS.wardrobe_flush) {
@@ -173,6 +180,7 @@ const VALID_CATEGORIES = new Set<FurnitureCategory>([
   'chair',
   'dining',
   'helper',
+  'cabinet',
   'lighting',
   'decor',
   'coffee_table',
