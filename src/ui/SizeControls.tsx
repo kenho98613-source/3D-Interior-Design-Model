@@ -26,6 +26,8 @@ interface SizeRowProps {
   minMm: number;
   maxMm: number;
   disabled: boolean;
+  /** Let the slider grow to the left, for things whose far end is on the left of the screen */
+  mirrored?: boolean;
   onChange: (mm: number) => void;
   /** The drag, key press or typing that `onChange` calls belong to is over */
   onGestureEnd: () => void;
@@ -37,6 +39,7 @@ export const SizeRow: React.FC<SizeRowProps> = ({
   minMm,
   maxMm,
   disabled,
+  mirrored = false,
   onChange,
   onGestureEnd,
 }) => {
@@ -83,6 +86,7 @@ export const SizeRow: React.FC<SizeRowProps> = ({
       </div>
       <input
         type="range"
+        dir={mirrored ? 'rtl' : 'ltr'}
         min={minMm}
         max={maxMm}
         step={STEP_MM}
@@ -97,7 +101,7 @@ export const SizeRow: React.FC<SizeRowProps> = ({
         onBlur={onGestureEnd}
         className="mt-1 block h-6 w-full cursor-pointer accent-[#9E5834] disabled:cursor-not-allowed disabled:opacity-50"
       />
-      <div className="flex justify-between font-mono text-[9.5px] tabular-nums text-cream-taupe">
+      <div className={`flex justify-between font-mono text-[9.5px] tabular-nums text-cream-taupe ${mirrored ? 'flex-row-reverse' : ''}`}>
         <span>{minMm.toLocaleString('en-US')}</span>
         <span>{maxMm.toLocaleString('en-US')}</span>
       </div>

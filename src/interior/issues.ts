@@ -9,7 +9,7 @@ import type {
   PartitionWall,
 } from '../types/model';
 import { endGaps } from './edit';
-import { doorFrame, overlaps, partitionRect, runRect, solidRuns, spanOf, wallRect, type Rect } from './geometry';
+import { axisOf, doorFrame, overlaps, partitionRect, runRect, solidRuns, spanOf, wallRect, type Rect } from './geometry';
 import { planFor } from './livePlan';
 
 /** Problems with where a wall or door stands. They are shown, never fixed behind the user's back. */
@@ -63,13 +63,15 @@ function besideDoor(door: DoorOpening, u0: number, u1: number, v0: number, v1: n
 const names = (hits: readonly Footprint[]) => [...new Set(hits.map((f) => `「${f.name}」`))].join('、');
 
 /** West/east for walls that run across the plan, north/south for the others */
-export const endNames = (axis: 'x' | 'z'): { start: string; end: string } =>
+const endNames = (axis: 'x' | 'z'): { start: string; end: string } =>
   axis === 'x' ? { start: '左邊', end: '右邊' } : { start: '上邊', end: '下邊' };
 
 export function wallIssues(
   interior: InteriorLayout,
   wall: PartitionWall,
-  footprints: readonly Footprint[]
+  footprints: readonly Footprint[],
+  /** What the ends of the wall are called on screen */
+  end = endNames(axisOf(wall))
 ): string[] {
   const plan = planFor(interior);
   const issues: string[] = [];
@@ -97,7 +99,6 @@ export function wallIssues(
   }
 
   const gaps = endGaps(interior, wall);
-  const end = endNames(axis);
   for (const side of ['start', 'end'] as const) {
     if (gaps[side] > 0.004) issues.push(`${end[side]}未貼牆，仲有 ${mm(gaps[side])} mm。`);
   }
