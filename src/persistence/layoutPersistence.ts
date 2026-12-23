@@ -41,6 +41,20 @@ let file: SchemeFile;
 let lastSaved = '';
 let timer: number | undefined;
 let saveFailed = false;
+/** Stored text that could not be read or backed up yet; it is not overwritten until it is. */
+let unreadable: string | null = null;
+
+/** True once no unreadable data would be lost by writing. */
+function backUpUnreadable(): boolean {
+  if (unreadable === null) return true;
+  try {
+    localStorage.setItem(BACKUP_KEY, unreadable);
+    unreadable = null;
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function publish(saved = true) {
   useSchemes.setState({
@@ -53,7 +67,7 @@ function publish(saved = true) {
 /** Write the schemes, and say so once if the browser refuses. */
 function store(next: SchemeFile) {
   file = next;
-  const written = writeSchemeFile(next);
+  const written = backUpUnreadable() && writeSchemeFile(next);
   if (!written && !saveFailed) {
     notify('瀏覽器未能自動儲存佈局。請用「佈局」選單匯出檔案，或複製分享連結，以免遺失改動。');
   }
@@ -61,8 +75,14 @@ function store(next: SchemeFile) {
   publish(written);
 }
 
-/** Schemes that another tab may have changed since this one last looked. */
-const latest = (): SchemeFile => ({ ...(readSchemeFile() ?? file), activeId: file.activeId });
+/**
+ * Schemes that another tab may have changed since this one last looked. After a refused save
+ * the stored copy is behind this tab, so then this tab's own copy counts.
+ */
+const latest = (): SchemeFile => ({
+  ...((saveFailed ? null : readSchemeFile()) ?? file),
+  activeId: file.activeId,
+});
 
 /** Put unsaved edits into the active scheme now. */
 export function flushSave() {
@@ -186,10 +206,13 @@ function loadSchemes(): SchemeFile {
   const fresh: SchemeFile = { activeId: first.id, schemes: [first] };
   let legacy: string | null = null;
   try {
-    const unreadable = localStorage.getItem(SCHEMES_KEY);
+    unreadable = localStorage.getItem(SCHEMES_KEY);
     if (unreadable !== null) {
-      localStorage.setItem(BACKUP_KEY, unreadable);
-      notify('未能讀取已儲存的方案，現顯示預設佈局。原有資料已另外備份在瀏覽器內。');
+      notify(
+        backUpUnreadable()
+          ? '未能讀取已儲存的方案，現顯示預設佈局。原有資料已另外備份在瀏覽器內。'
+          : '未能讀取已儲存的方案，亦沒有空間備份。為免覆蓋原有資料，暫時不會自動儲存，請匯出檔案備份。'
+      );
       return fresh;
     }
     legacy = localStorage.getItem(LEGACY_LAYOUT_KEY);

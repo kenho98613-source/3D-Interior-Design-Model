@@ -228,7 +228,7 @@ export const HybridHUD: React.FC = () => {
       const target = e.target as HTMLElement | null;
       if (
         target &&
-        (target.tagName === 'INPUT' ||
+        ((target.tagName === 'INPUT' && (target as HTMLInputElement).type !== 'range') ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable)
@@ -342,13 +342,13 @@ export const HybridHUD: React.FC = () => {
   };
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden select-none">
+    <div data-hud className="pointer-events-none absolute inset-0 z-20 overflow-hidden select-none">
       {/* ================================================================
           1. TOP FLOATING FROSTED GLASS PILL BAR (STYLE 3 SPATIAL GLASS)
              Strictly centered inside the 3D viewport pane
          ================================================================ */}
       <div
-        className={`pointer-events-none absolute top-2.5 left-2 right-2 z-20 flex flex-col items-center gap-1.5 transition-all duration-300 sm:top-3.5 sm:left-3 sm:right-3 sm:gap-2 ${
+        className={`pointer-events-none absolute top-2.5 left-2 right-2 z-[25] flex flex-col items-center gap-1.5 transition-all duration-300 sm:top-3.5 sm:left-3 sm:right-3 sm:gap-2 ${
           catalogOpen ? 'lg:pr-[380px]' : ''
         }`}
       >

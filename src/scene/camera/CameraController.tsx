@@ -1068,7 +1068,7 @@ export const CameraController: React.FC = () => {
 
     const handleDoubleClick = (e: MouseEvent) => {
       const state = useModelStore.getState();
-      if (state.cameraMode !== 'fp' || state.isDraggingFurniture) return;
+      if (state.cameraMode !== 'fp' || state.isDraggingFurniture || state.measureMode) return;
 
       const rect = dom.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;

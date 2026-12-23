@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Copy, FolderHeart, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useModelStore } from '../store/useModelStore';
 import {
@@ -44,6 +44,14 @@ export const SchemesMenu: React.FC<{
   /** Shown for copying by hand when the browser blocks the clipboard */
   const [manualUrl, setManualUrl] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [maxHeight, setMaxHeight] = useState<number>();
+
+  // On a phone the 3D pane can be much shorter than the window
+  useLayoutEffect(() => {
+    const button = containerRef.current?.getBoundingClientRect();
+    const pane = containerRef.current?.closest('[data-hud]')?.getBoundingClientRect();
+    if (open && button && pane) setMaxHeight(pane.bottom - button.bottom - 16);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -136,7 +144,8 @@ export const SchemesMenu: React.FC<{
         <div
           role="dialog"
           aria-label="方案"
-          className="absolute left-0 mt-2 max-h-[70vh] w-72 overflow-y-auto rounded-2xl border border-cream-sand bg-[#FFFCF7] p-3 text-xs text-cream-espresso shadow-xl"
+          style={{ maxHeight }}
+          className="absolute left-0 mt-2 w-72 overflow-y-auto rounded-2xl border border-cream-sand bg-[#FFFCF7] p-3 text-xs text-cream-espresso shadow-xl"
         >
           <p className={saved ? 'text-cream-taupe' : 'font-semibold text-red-700'} role="status">
             {saved
