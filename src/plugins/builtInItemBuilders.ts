@@ -302,49 +302,40 @@ const COUNTER_DESK_D = 0.6;
 /** Lowest front that still opens above the duvet */
 const FRONT_LINE = PLATFORM_H + MATTRESS_H + 0.03;
 
-/** Clamp-through post with two jointed arms, each holding a 24-inch monitor. */
-function addDualMonitorArm(group: THREE.Group, x: number, y: number, z: number) {
+/** One 27-inch monitor on a jointed arm fixed to the wall at `wallZ`; nothing touches the counter. */
+function addWallMonitorArm(group: THREE.Group, x: number, y: number, wallZ: number) {
   const metal = makeMat('#D6D0C7', 0.28, 0.72);
-  const bezel = makeMat('#242220', 0.38, 0.45);
-  const tube = (from: THREE.Vector3, to: THREE.Vector3, r: number) => {
-    const mesh = addMesh(group, new THREE.CylinderGeometry(r, r, from.distanceTo(to), 14), metal, [0, 0, 0]);
+  const tube = (from: THREE.Vector3, to: THREE.Vector3) => {
+    const mesh = addMesh(group, new THREE.CylinderGeometry(0.014, 0.014, from.distanceTo(to), 14), metal, [0, 0, 0]);
     mesh.position.copy(from).lerp(to, 0.5);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
   };
-  const screenW = 0.54;
-  const screenH = 0.32;
-  const screenY = y + 0.34;
+  const shoulder = new THREE.Vector3(x, y, wallZ + 0.035);
+  const elbow = new THREE.Vector3(x - 0.2, y, wallZ + 0.075);
+  const mount = new THREE.Vector3(x, y, wallZ + 0.125);
 
-  addMesh(group, createRoundedSlabGeo(0.1, 0.012, 0.09, 0.012, 0.003), metal, [x, y, z]);
-  addMesh(group, box(0.08, 0.012, 0.07), metal, [x, y - COUNTER_T - 0.006, z]);
-  tube(new THREE.Vector3(x, y, z), new THREE.Vector3(x, screenY + 0.05, z), 0.016);
-  for (const side of [-1, 1]) {
-    const armY = screenY + side * 0.018;
-    const shoulder = new THREE.Vector3(x, armY, z);
-    const elbow = new THREE.Vector3(x + side * 0.15, armY, z + 0.02);
-    const mount = new THREE.Vector3(x + side * 0.265, armY, z + 0.1);
-    tube(shoulder, elbow, 0.013);
-    tube(elbow, mount, 0.012);
-    for (const joint of [shoulder, elbow]) {
-      addMesh(group, new THREE.CylinderGeometry(0.022, 0.022, 0.034, 16), metal, [joint.x, joint.y, joint.z]);
-    }
-
-    const monitor = new THREE.Group();
-    monitor.position.set(x + side * 0.268, screenY, z + 0.13);
-    monitor.rotation.y = -side * 0.2;
-    addMesh(monitor, box(0.1, 0.1, 0.03), metal, [0, 0, -0.024]);
-    addMesh(monitor, box(screenW, screenH, 0.02), bezel, [0, 0, 0]);
-    addMesh(
-      monitor,
-      box(screenW - 0.016, screenH - 0.016, 0.004),
-      makeMat('#2C333B', 0.18, 0.15, { emissive: '#3D4C5C', emissiveIntensity: 0.45 }),
-      [0, 0, 0.011],
-      [0, 0, 0],
-      false,
-      false
-    );
-    group.add(monitor);
+  addMesh(group, box(0.09, 0.2, 0.02), metal, [x, y, wallZ + 0.01]);
+  tube(shoulder, elbow);
+  tube(elbow, mount);
+  for (const joint of [shoulder, elbow, mount]) {
+    addMesh(group, new THREE.CylinderGeometry(0.022, 0.022, 0.05, 16), metal, [joint.x, joint.y, joint.z]);
   }
+
+  // 27-inch 16:9 panel
+  const screenW = 0.614;
+  const screenH = 0.365;
+  const z = wallZ + 0.17;
+  addMesh(group, box(0.1, 0.1, 0.02), metal, [x, y, z - 0.02]);
+  addMesh(group, box(screenW, screenH, 0.02), makeMat('#242220', 0.38, 0.45), [x, y, z]);
+  addMesh(
+    group,
+    box(screenW - 0.016, screenH - 0.016, 0.004),
+    makeMat('#2C333B', 0.18, 0.15, { emissive: '#3D4C5C', emissiveIntensity: 0.45 }),
+    [x, y, z + 0.011],
+    [0, 0, 0],
+    false,
+    false
+  );
 }
 
 /**
@@ -466,10 +457,11 @@ function buildBedDeskUnit(item: FurnitureCatalogItem, colorHex: string): THREE.G
     ]);
   }
 
-  addDualMonitorArm(group, w / 2 - 0.54, COUNTER_TOP, back + 0.07);
+  // Centred on the seat; the unit stands 20 mm off the wall face
+  addWallMonitorArm(group, deskX, COUNTER_TOP + 0.36, back - 0.02);
 
   // Keyboard, mouse, and a tray with perfume on the vanity
-  const seatX = deskX - 0.05;
+  const seatX = deskX;
   const topAt = (dy: number) => COUNTER_TOP + dy;
   addMesh(group, createRoundedSlabGeo(0.62, 0.004, 0.27, 0.014, 0.001), makeFabricMat('#9D9489', 0.96), [
     seatX,
