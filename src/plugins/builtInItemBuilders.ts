@@ -273,8 +273,10 @@ function buildCeilingCabinetDesk(item: FurnitureCatalogItem, colorHex: string): 
 
 const PLATFORM_H = 0.42;
 const MATTRESS_H = 0.18;
-/** Depth of the platform beyond the mattress; carries the L-shaped unit and the steps */
-const FOOT_D = 0.285;
+/** Depth of the vanity cabinet and of the deck that carries it, beyond the mattress */
+const FOOT_D = 0.205;
+/** Tread depth of the steps, which stand further out than the cabinet to stay safe to use */
+const STEP_D = 0.285;
 /** Part of the foot end given to the two steps, half each */
 const STEP_BAY_W = 0.6;
 /** Shadow gap under tops, used as a finger pull instead of handles */
@@ -530,10 +532,9 @@ function buildTatamiPlatform(item: FurnitureCatalogItem, colorHex: string): THRE
   const edge = finish(shadeHex(colorHex, -0.08));
   const top = 0.025;
   const plinth = 0.05;
-  const mainD = d - FOOT_D;
-  const mainFront = d / 2 - FOOT_D;
-  const mainZ = -FOOT_D / 2;
-  const footZ = mainFront + FOOT_D / 2;
+  const mainD = d - STEP_D;
+  const mainFront = d / 2 - STEP_D;
+  const mainZ = -STEP_D / 2;
 
   // Main deck under the mattress and tatami
   addMesh(group, box(w - 0.03, plinth, mainD - 0.05), shadow(), [0, plinth / 2, mainZ]);
@@ -541,25 +542,27 @@ function buildTatamiPlatform(item: FurnitureCatalogItem, colorHex: string): THRE
   addMesh(group, box(w, top, mainD), wood, [0, PLATFORM_H - top / 2, mainZ]);
 
   /** A block of the foot end: tread or deck on top, equal drawers with finger grooves in front. */
-  const block = (x: number, bw: number, h: number, columns: number, rows: number) => {
+  const block = (x: number, bw: number, depth: number, h: number, columns: number, rows: number) => {
+    const z = mainFront + depth / 2;
+    const front = mainFront + depth;
     const unit = new THREE.Group();
     unit.position.x = x;
-    addMesh(unit, box(bw - 0.01, plinth, FOOT_D - 0.04), shadow(), [0, plinth / 2, footZ - 0.02]);
-    addMesh(unit, box(bw, h - plinth - top, FOOT_D - DOOR), edge, [0, (plinth + h - top) / 2, footZ - DOOR / 2]);
-    addMesh(unit, box(bw, top, FOOT_D), wood, [0, h - top / 2, footZ]);
+    addMesh(unit, box(bw - 0.01, plinth, depth - 0.04), shadow(), [0, plinth / 2, z - 0.02]);
+    addMesh(unit, box(bw, h - plinth - top, depth - DOOR), edge, [0, (plinth + h - top) / 2, z - DOOR / 2]);
+    addMesh(unit, box(bw, top, depth), wood, [0, h - top / 2, z]);
     const rise = h / rows;
     for (let i = 0; i < rows; i++) {
       const y = i === 0 ? plinth : rise * i;
       const frontH = rise * (i + 1) - top - GROOVE - y;
-      addDoorRow(unit, { w: bw, y, h: frontH, z: d / 2 - DOOR, count: columns, mat: wood });
-      addMesh(unit, box(bw - 0.01, GROOVE, 0.004), shadow(), [0, y + frontH + GROOVE / 2, d / 2 - DOOR + 0.002]);
+      addDoorRow(unit, { w: bw, y, h: frontH, z: front - DOOR, count: columns, mat: wood });
+      addMesh(unit, box(bw - 0.01, GROOVE, 0.004), shadow(), [0, y + frontH + GROOVE / 2, front - DOOR + 0.002]);
     }
     group.add(unit);
   };
   const stepW = STEP_BAY_W / 2;
-  block(STEP_BAY_W / 2, w - STEP_BAY_W, PLATFORM_H, 2, 1);
-  block(-w / 2 + stepW * 1.5, stepW, PLATFORM_H / 2, 1, 1);
-  block(-w / 2 + stepW * 0.5, stepW, PLATFORM_H, 1, 2);
+  block(STEP_BAY_W / 2, w - STEP_BAY_W, FOOT_D, PLATFORM_H, 2, 1);
+  block(-w / 2 + stepW * 1.5, stepW, STEP_D, PLATFORM_H / 2, 1, 1);
+  block(-w / 2 + stepW * 0.5, stepW, STEP_D, PLATFORM_H, 1, 2);
   // Anti-slip strips on both treads
   for (const [x, y] of [
     [-w / 2 + stepW * 1.5, PLATFORM_H / 2],
