@@ -643,7 +643,7 @@ function buildOttomanTuck(item: FurnitureCatalogItem, colorHex: string): THREE.G
   return group;
 }
 
-export function addUltrawideMonitorSetup(
+function addUltrawideMonitorSetup(
   parent: THREE.Object3D,
   deskY: number,
   deskW: number,

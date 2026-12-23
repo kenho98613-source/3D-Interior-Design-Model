@@ -10,7 +10,7 @@ import {
   shadeHex,
   type ProceduralBuilderFn,
 } from './proceduralBuilders';
-import { addUltrawideMonitorSetup, makeReededGlassMat, makeWarmLedMat } from './expandedBuilders';
+import { makeReededGlassMat, makeWarmLedMat } from './expandedBuilders';
 
 /**
  * 3D models for `data/builtInCatalog.ts`. Local axes: +Z is the front, y = 0 is the underside
@@ -272,16 +272,13 @@ function buildCeilingCabinetDesk(item: FurnitureCatalogItem, colorHex: string): 
 // ---------------------------------------------------------------------------
 
 const PLATFORM_H = 0.42;
-const MATTRESS_H = 0.22;
-const FOOT_CABINET_D = 0.2;
-/** Top of the vanity part, high enough for drawers that open above the duvet */
-const VANITY_TOP = 0.86;
-/** Part at the tatami end whose top is level with the underside of the joined desk */
-const DESK_LINK_W = 0.6;
-const JOINED_DESK_TOP = 0.76;
-const JOINED_DESK_SLAB = 0.025;
-/** Corner of the platform's foot end left open for the drawer steps */
-const STEP_BAY_W = 0.55;
+const MATTRESS_H = 0.18;
+/** Depth of the platform beyond the mattress; carries the L-shaped unit and the steps */
+const FOOT_D = 0.285;
+/** Part of the foot end given to the two steps, half each */
+const STEP_BAY_W = 0.6;
+/** Shadow gap under tops, used as a finger pull instead of handles */
+const GROOVE = 0.015;
 
 /** Arched mirror with an LED halo; `pos` is the middle of its bottom edge. */
 function addArchMirror(group: THREE.Group, w: number, h: number, [x, y, z]: [number, number, number]) {
@@ -299,182 +296,254 @@ function addArchMirror(group: THREE.Group, w: number, h: number, [x, y, z]: [num
   addMesh(group, arch(w, h), makeMat('#DCE3E4', 0.06, 0.92), [x, y, z + 0.003]);
 }
 
-/**
- * Long cabinet standing on the platform at the foot of the mattress, open to both sides.
- * Local -Z is the bed, +Z the room, +X the tatami end:
- * - vanity part: jewellery drawers towards the bed (above the duvet), cupboards towards the room
- *   below them, and a glass guard on the room side of its top;
- * - tatami end: a cupboard towards the tatami, under the joined desk.
- */
-function addFootVanity(group: THREE.Group, w: number, x: number, backZ: number) {
-  const unit = new THREE.Group();
-  const d = FOOT_CABINET_D;
-  const paint = makeMat('#F4EFE8', 0.4, 0.02);
-  const carcass = makeMat(shadeHex('#F4EFE8', -0.04), 0.5);
-  const top = 0.025;
-  const front = d / 2 - DOOR;
+const COUNTER_TOP = 0.76;
+const COUNTER_T = 0.025;
+const COUNTER_DESK_D = 0.6;
+/** Lowest front that still opens above the duvet */
+const FRONT_LINE = PLATFORM_H + MATTRESS_H + 0.03;
 
-  const vanityW = w - DESK_LINK_W;
-  const vanityX = -DESK_LINK_W / 2;
-  const vanityTop = VANITY_TOP - PLATFORM_H;
-  const vanityBody = vanityTop - top;
-  const linkX = (w - DESK_LINK_W) / 2;
-  const linkH = JOINED_DESK_TOP - JOINED_DESK_SLAB - PLATFORM_H;
+/** Clamp-through post with two jointed arms, each holding a 24-inch monitor. */
+function addDualMonitorArm(group: THREE.Group, x: number, y: number, z: number) {
+  const metal = makeMat('#D6D0C7', 0.28, 0.72);
+  const bezel = makeMat('#242220', 0.38, 0.45);
+  const tube = (from: THREE.Vector3, to: THREE.Vector3, r: number) => {
+    const mesh = addMesh(group, new THREE.CylinderGeometry(r, r, from.distanceTo(to), 14), metal, [0, 0, 0]);
+    mesh.position.copy(from).lerp(to, 0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
+  };
+  const screenW = 0.54;
+  const screenH = 0.32;
+  const screenY = y + 0.34;
 
-  addMesh(unit, box(vanityW, vanityBody, d - 2 * DOOR), carcass, [vanityX, vanityBody / 2, 0]);
-  addMesh(unit, createRoundedSlabGeo(vanityW, top, d, 0.008, 0.003), oak(), [vanityX, vanityBody, 0]);
-  addMesh(unit, box(DESK_LINK_W, linkH, d - 2 * DOOR), carcass, [linkX, linkH / 2, 0]);
-
-  // Lowest height at which a front on the bed side clears the duvet
-  const clear = MATTRESS_H + 0.03;
-
-  // Room side: cupboards below, plain panels above and in the desk's knee space
-  addMesh(unit, box(DESK_LINK_W, linkH, DOOR), paint, [linkX, linkH / 2, front + DOOR / 2]);
-  addMesh(unit, box(vanityW, vanityBody - clear, DOOR), paint, [
-    vanityX,
-    (vanityBody + clear) / 2,
-    front + DOOR / 2,
-  ]);
-  const roomSide = new THREE.Group();
-  roomSide.position.x = vanityX;
-  addDoorRow(roomSide, { w: vanityW, y: 0, h: clear, z: front, count: 2, mat: paint, pullY: clear - 0.06 });
-  unit.add(roomSide);
-
-  // Bed side
-  addMesh(unit, box(vanityW, clear, DOOR), paint, [vanityX, clear / 2, -front - DOOR / 2]);
-  const bedSide = new THREE.Group();
-  bedSide.rotation.y = Math.PI;
-  bedSide.position.x = vanityX;
-  const rowH = (vanityBody - clear) / 2;
-  const columns = Math.max(1, Math.round(vanityW / 0.4));
-  for (let row = 0; row < 2; row++) {
-    const y = clear + row * rowH;
-    addDoorRow(bedSide, { w: vanityW, y, h: rowH, z: front, count: columns, mat: paint });
-    for (let i = 0; i < columns; i++) {
-      addMesh(bedSide, box(0.08, 0.008, 0.012), steel(), [
-        -vanityW / 2 + (vanityW * (i + 0.5)) / columns,
-        y + rowH - 0.022,
-        d / 2 + 0.006,
-      ]);
+  addMesh(group, createRoundedSlabGeo(0.1, 0.012, 0.09, 0.012, 0.003), metal, [x, y, z]);
+  addMesh(group, box(0.08, 0.012, 0.07), metal, [x, y - COUNTER_T - 0.006, z]);
+  tube(new THREE.Vector3(x, y, z), new THREE.Vector3(x, screenY + 0.05, z), 0.016);
+  for (const side of [-1, 1]) {
+    const armY = screenY + side * 0.018;
+    const shoulder = new THREE.Vector3(x, armY, z);
+    const elbow = new THREE.Vector3(x + side * 0.15, armY, z + 0.02);
+    const mount = new THREE.Vector3(x + side * 0.265, armY, z + 0.1);
+    tube(shoulder, elbow, 0.013);
+    tube(elbow, mount, 0.012);
+    for (const joint of [shoulder, elbow]) {
+      addMesh(group, new THREE.CylinderGeometry(0.022, 0.022, 0.034, 16), metal, [joint.x, joint.y, joint.z]);
     }
-  }
-  unit.add(bedSide);
-  const tatamiSide = new THREE.Group();
-  tatamiSide.rotation.y = Math.PI;
-  // A filler strip where the mattress would stop a door from opening
-  const filler = 0.06;
-  addMesh(unit, box(filler, linkH, DOOR), paint, [linkX - (DESK_LINK_W - filler) / 2, linkH / 2, -front - DOOR / 2]);
-  tatamiSide.position.x = linkX + filler / 2;
-  addDoorRow(tatamiSide, { w: DESK_LINK_W - filler, y: 0, h: linkH, z: front, count: 2, mat: paint, pullY: linkH - 0.08 });
-  unit.add(tatamiSide);
 
-  // Glass guard on the room side, held by small clips
+    const monitor = new THREE.Group();
+    monitor.position.set(x + side * 0.268, screenY, z + 0.13);
+    monitor.rotation.y = -side * 0.2;
+    addMesh(monitor, box(0.1, 0.1, 0.03), metal, [0, 0, -0.024]);
+    addMesh(monitor, box(screenW, screenH, 0.02), bezel, [0, 0, 0]);
+    addMesh(
+      monitor,
+      box(screenW - 0.016, screenH - 0.016, 0.004),
+      makeMat('#2C333B', 0.18, 0.15, { emissive: '#3D4C5C', emissiveIntensity: 0.45 }),
+      [0, 0, 0.011],
+      [0, 0, 0],
+      false,
+      false
+    );
+    group.add(monitor);
+  }
+}
+
+/**
+ * One L-shaped unit: a legless desk along the back wall and a vanity cabinet along the foot of
+ * the bed, under a single counter. Local -Z is the back wall and -X the bed. The cabinet stands
+ * on the platform's foot end. Every compartment opens one way only: five equal modules face the
+ * bed (two cupboards at the tatami, two jewellery drawers and a lift-up box), and the side
+ * towards the room is a plain panel.
+ */
+function buildBedDeskUnit(item: FurnitureCatalogItem, colorHex: string): THREE.Group {
+  const group = new THREE.Group();
+  const { width: w, depth: d } = item.dimensions;
+  const paint = finish(colorHex);
+  const underside = COUNTER_TOP - COUNTER_T;
+  const frontTop = underside - GROOVE;
+  const left = -w / 2;
+  const back = -d / 2;
+  const roomX = left + FOOT_D;
+  const deskFront = back + COUNTER_DESK_D;
+
+  // Counter in one piece, with a small radius at the inner corner
+  const r = 0.03;
+  const outline = new THREE.Shape();
+  outline.moveTo(left, -back);
+  outline.lineTo(left, -d / 2);
+  outline.lineTo(roomX, -d / 2);
+  outline.lineTo(roomX, -deskFront - r);
+  outline.absarc(roomX + r, -deskFront - r, r, Math.PI, Math.PI / 2, true);
+  outline.lineTo(w / 2, -deskFront);
+  outline.lineTo(w / 2, -back);
+  outline.closePath();
+  const counter = new THREE.ExtrudeGeometry(outline, { depth: COUNTER_T, bevelEnabled: false, curveSegments: 12 });
+  counter.rotateX(-Math.PI / 2);
+  addMesh(group, counter, oak(), [0, underside, 0]);
+
+  // Cabinet carcass, its plain room side and its end towards the steps
+  const cabinetH = frontTop - PLATFORM_H;
+  const cabinetY = PLATFORM_H + cabinetH / 2;
+  const midX = left + FOOT_D / 2;
+  addMesh(group, box(FOOT_D - 2 * DOOR, underside - PLATFORM_H, d - 2 * DOOR), shadow(), [
+    midX,
+    (underside + PLATFORM_H) / 2,
+    0,
+  ]);
+  addMesh(group, box(DOOR, cabinetH, d), paint, [roomX - DOOR / 2, cabinetY, 0]);
+  addMesh(group, box(FOOT_D, cabinetH, DOOR), paint, [midX, cabinetY, d / 2 - DOOR / 2]);
+
+  // Bed side, five equal modules; in this group +X runs from the back wall towards the steps
+  const bedSide = new THREE.Group();
+  bedSide.position.x = midX;
+  bedSide.rotation.y = -Math.PI / 2;
+  const pitch = d / 5;
+  const row = (first: number, count: number, y: number, h: number) => {
+    const fronts = new THREE.Group();
+    fronts.position.x = -d / 2 + pitch * (first + count / 2);
+    addDoorRow(fronts, { w: pitch * count, y, h, z: FOOT_D / 2 - DOOR, count, mat: paint });
+    bedSide.add(fronts);
+  };
+  row(0, 2, PLATFORM_H, cabinetH);
+  row(2, 3, FRONT_LINE, frontTop - FRONT_LINE);
+  // Fixed panel behind the mattress
+  addMesh(bedSide, box(pitch * 3, FRONT_LINE - PLATFORM_H, DOOR), paint, [
+    d / 2 - pitch * 1.5,
+    (PLATFORM_H + FRONT_LINE) / 2,
+    FOOT_D / 2 - DOOR / 2,
+  ]);
+  group.add(bedSide);
+
+  // Lift-up lid of the last module: a fine seam and a finger notch in the counter
+  const seam = makeMat('#8A6B47', 0.8);
+  const lidZ = d / 2 - pitch / 2;
+  const lidW = FOOT_D - 0.05;
+  const lidD = pitch - 0.03;
+  for (const s of [-1, 1]) {
+    addMesh(group, box(lidW, 0.001, 0.003), seam, [midX - 0.006, COUNTER_TOP + 0.0005, lidZ + (s * lidD) / 2]);
+    addMesh(group, box(0.003, 0.001, lidD), seam, [midX - 0.006 + (s * lidW) / 2, COUNTER_TOP + 0.0005, lidZ]);
+  }
+  addMesh(group, box(0.012, 0.001, 0.07), shadow(), [midX - lidW / 2 + 0.006, COUNTER_TOP + 0.001, lidZ]);
+
+  // Desk apron on the same lines as the drawers: two equal shallow drawers
+  const deskW = w - FOOT_D;
+  const deskX = roomX + deskW / 2;
+  const apronH = frontTop - FRONT_LINE;
+  addMesh(group, box(deskW, underside - FRONT_LINE, COUNTER_DESK_D * 0.62), shadow(), [
+    deskX,
+    (underside + FRONT_LINE) / 2,
+    deskFront - DOOR - COUNTER_DESK_D * 0.31,
+  ]);
+  const apron = new THREE.Group();
+  apron.position.x = deskX;
+  addDoorRow(apron, { w: deskW, y: FRONT_LINE, h: apronH, z: deskFront - DOOR, count: 2, mat: paint });
+  group.add(apron);
+  // Wall cleats, cable tray and a small computer hung at the wall end, clear of the knees
+  addMesh(group, box(deskW, 0.05, 0.022), steel(), [deskX, underside - 0.025, back + 0.011]);
+  addMesh(group, box(deskW - 0.3, 0.05, 0.09), steel(), [deskX - 0.1, FRONT_LINE - 0.02, back + 0.08]);
+  addMesh(group, createRoundedSlabGeo(0.1, 0.27, 0.26, 0.014, 0.004), makeMat('#F3EFE9', 0.36, 0.12), [
+    w / 2 - 0.06,
+    FRONT_LINE - 0.275,
+    back + 0.2,
+  ]);
+
+  // Glass guard on the room side of the vanity, held by small clips
+  const glassW = d - COUNTER_DESK_D - 0.04;
+  const glassX = roomX - 0.012;
+  const glassZ = d / 2 - 0.01 - glassW / 2;
   const glass = new THREE.MeshPhysicalMaterial({
     color: '#DCEBE6',
     roughness: 0.05,
     transparent: true,
     opacity: 0.32,
   });
-  const glassZ = d / 2 - 0.012;
-  addMesh(unit, box(vanityW - 0.02, 0.12, 0.008), glass, [vanityX, vanityTop + 0.06, glassZ], [0, 0, 0], false, false);
-  addMesh(unit, box(vanityW - 0.02, 0.003, 0.009), makeMat('#A9CCC1', 0.1), [vanityX, vanityTop + 0.1215, glassZ]);
+  addMesh(group, box(0.008, 0.12, glassW), glass, [glassX, COUNTER_TOP + 0.06, glassZ], [0, 0, 0], false, false);
+  addMesh(group, box(0.009, 0.003, glassW), makeMat('#A9CCC1', 0.1), [glassX, COUNTER_TOP + 0.1215, glassZ]);
   for (const s of [-1, 1]) {
-    addMesh(unit, box(0.03, 0.022, 0.018), steel(), [
-      vanityX + s * (vanityW / 2 - 0.08),
-      vanityTop + 0.011,
-      glassZ,
+    addMesh(group, box(0.018, 0.022, 0.03), steel(), [
+      glassX,
+      COUNTER_TOP + 0.011,
+      glassZ + s * (glassW / 2 - 0.07),
     ]);
   }
 
-  // Tray, perfume and a ring dish
-  addMesh(unit, box(0.18, 0.008, 0.09), oak(), [vanityX + 0.12, vanityTop + 0.004, -0.02]);
-  addMesh(unit, new THREE.CylinderGeometry(0.014, 0.014, 0.07, 14), makeMat('#D9C2A3', 0.2, 0.1), [
-    vanityX + 0.07,
-    vanityTop + 0.043,
-    -0.02,
+  addDualMonitorArm(group, w / 2 - 0.54, COUNTER_TOP, back + 0.07);
+
+  // Keyboard, mouse, and a tray with perfume on the vanity
+  const seatX = deskX - 0.05;
+  const topAt = (dy: number) => COUNTER_TOP + dy;
+  addMesh(group, createRoundedSlabGeo(0.62, 0.004, 0.27, 0.014, 0.001), makeFabricMat('#9D9489', 0.96), [
+    seatX,
+    COUNTER_TOP,
+    deskFront - 0.17,
   ]);
-  addMesh(unit, box(0.03, 0.05, 0.03), makeMat('#EFE3D6', 0.15, 0.05), [
-    vanityX + 0.15,
-    vanityTop + 0.033,
-    -0.02,
+  addMesh(group, createRoundedSlabGeo(0.32, 0.02, 0.115, 0.01, 0.003), makeMat('#F2ECE3', 0.45), [
+    seatX - 0.06,
+    topAt(0.004),
+    deskFront - 0.16,
   ]);
-  addMesh(unit, new THREE.CylinderGeometry(0.04, 0.028, 0.018, 20), makeMat('#C9B7A0', 0.6), [
-    vanityX - 0.16,
-    vanityTop + 0.009,
-    -0.02,
+  const mouse = new THREE.SphereGeometry(0.032, 12, 10);
+  mouse.scale(0.85, 0.58, 1.35);
+  addMesh(group, mouse, makeMat('#EFE9E0', 0.36), [seatX + 0.19, topAt(0.018), deskFront - 0.15]);
+  const trayZ = deskFront + 0.2;
+  addMesh(group, box(0.1, 0.008, 0.2), makeMat('#F2ECE3', 0.5), [midX, topAt(0.004), trayZ]);
+  addMesh(group, new THREE.CylinderGeometry(0.016, 0.016, 0.08, 16), makeMat('#D9C2A3', 0.2, 0.1), [
+    midX,
+    topAt(0.048),
+    trayZ - 0.05,
   ]);
-
-  unit.position.set(x, PLATFORM_H, backZ + d / 2);
-  group.add(unit);
-}
-
-/** Legless desk: its left end rests on the bed's foot cabinet, the back and right end on walls. */
-function buildJoinedDesk(item: FurnitureCatalogItem, colorHex: string): THREE.Group {
-  const group = new THREE.Group();
-  const { width: w, depth: d } = item.dimensions;
-  const underside = JOINED_DESK_TOP - JOINED_DESK_SLAB;
-  const open = w - FOOT_CABINET_D;
-  const openX = FOOT_CABINET_D / 2;
-
-  addMesh(group, createRoundedSlabGeo(w, JOINED_DESK_SLAB, d, 0.008, 0.003), finish(colorHex), [0, underside, 0]);
-  // Wall cleats along the back and the right end
-  addMesh(group, box(open, 0.05, 0.022), steel(), [openX, underside - 0.025, -d / 2 + 0.011]);
-  addMesh(group, box(0.022, 0.05, d - 0.06), steel(), [w / 2 - 0.011, underside - 0.025, 0]);
-
-  // Shallow drawer, and the computer hung at the wall end clear of the knees
-  const drawerW = Math.min(0.5, open - 0.3);
-  const drawerX = openX - open / 2 + 0.05 + drawerW / 2;
-  addMesh(group, box(drawerW, 0.07, d * 0.7), makeMat('#F4EFE8', 0.4, 0.02), [drawerX, underside - 0.035, 0.03]);
-  addMesh(group, box(0.1, 0.01, 0.012), steel(), [drawerX, underside - 0.03, 0.03 + d * 0.35 + 0.006]);
-  addMesh(group, createRoundedSlabGeo(0.14, 0.3, 0.3, 0.018, 0.004), makeMat('#F3EFE9', 0.36, 0.12), [
-    w / 2 - 0.1,
-    underside - 0.31,
-    -d / 2 + 0.2,
-  ]);
-
-  // The monitor stands at the wall end so it stays clear of the fixed window W3
-  addUltrawideMonitorSetup(group, JOINED_DESK_TOP, w, d, w / 2 - 0.37, false);
+  addMesh(group, box(0.034, 0.055, 0.034), makeMat('#EFE3D6', 0.15, 0.05), [midX, topAt(0.0355), trayZ + 0.04]);
   return group;
 }
 
 /**
  * Head towards -Z; the mattress sits on the -X side and leaves a tatami strip on +X. The foot
- * end carries the vanity cabinet, except at the -X corner, which is cut back for the steps.
+ * end beyond the mattress is a deck for the L-shaped unit and, at the -X corner, two steps with
+ * equal risers side by side: up one, turn, up the second, which is level with the tatami.
  */
 function buildTatamiPlatform(item: FurnitureCatalogItem, colorHex: string): THREE.Group {
   const group = new THREE.Group();
   const { width: w, depth: d } = item.dimensions;
   const wood = finish(colorHex);
   const edge = finish(shadeHex(colorHex, -0.08));
-  const top = 0.03;
-  const mainD = d - FOOT_CABINET_D;
-  const mainFront = d / 2 - FOOT_CABINET_D;
-  const mainZ = -FOOT_CABINET_D / 2;
-  const footW = w - STEP_BAY_W;
-  const footX = STEP_BAY_W / 2;
-  const bodyH = PLATFORM_H - 0.05 - top;
-  const bodyY = 0.05 + bodyH / 2;
+  const top = 0.025;
+  const plinth = 0.05;
+  const mainD = d - FOOT_D;
+  const mainFront = d / 2 - FOOT_D;
+  const mainZ = -FOOT_D / 2;
+  const footZ = mainFront + FOOT_D / 2;
 
-  // Main deck, then the narrower deck under the cabinet
-  addMesh(group, box(w - 0.03, 0.05, mainD - 0.05), shadow(), [0, 0.025, mainZ]);
-  addMesh(group, box(w, bodyH, mainD), edge, [0, bodyY, mainZ]);
+  // Main deck under the mattress and tatami
+  addMesh(group, box(w - 0.03, plinth, mainD - 0.05), shadow(), [0, plinth / 2, mainZ]);
+  addMesh(group, box(w, PLATFORM_H - plinth - top, mainD), edge, [0, (plinth + PLATFORM_H - top) / 2, mainZ]);
   addMesh(group, box(w, top, mainD), wood, [0, PLATFORM_H - top / 2, mainZ]);
-  const footD = FOOT_CABINET_D;
-  const footZ = mainFront + footD / 2;
-  addMesh(group, box(footW - 0.03, 0.05, footD), shadow(), [footX, 0.025, footZ - 0.03]);
-  addMesh(group, box(footW, bodyH, footD - DOOR), edge, [footX, bodyY, footZ - DOOR / 2]);
-  addMesh(group, box(footW, top, footD), wood, [footX, PLATFORM_H - top / 2, footZ]);
 
-  // Deep drawers under the cabinet
-  const drawers = new THREE.Group();
-  addDoorRow(drawers, { w: footW, y: 0.055, h: PLATFORM_H - 0.055 - top, z: d / 2 - DOOR, count: 2, mat: wood });
-  for (const s of [-1, 1]) {
-    addMesh(drawers, box(0.14, 0.014, 0.004), shadow(), [(s * footW) / 4, PLATFORM_H - 0.07, d / 2 + 0.002]);
+  /** A block of the foot end: tread or deck on top, equal drawers with finger grooves in front. */
+  const block = (x: number, bw: number, h: number, columns: number, rows: number) => {
+    const unit = new THREE.Group();
+    unit.position.x = x;
+    addMesh(unit, box(bw - 0.01, plinth, FOOT_D - 0.04), shadow(), [0, plinth / 2, footZ - 0.02]);
+    addMesh(unit, box(bw, h - plinth - top, FOOT_D - DOOR), edge, [0, (plinth + h - top) / 2, footZ - DOOR / 2]);
+    addMesh(unit, box(bw, top, FOOT_D), wood, [0, h - top / 2, footZ]);
+    const rise = h / rows;
+    for (let i = 0; i < rows; i++) {
+      const y = i === 0 ? plinth : rise * i;
+      const frontH = rise * (i + 1) - top - GROOVE - y;
+      addDoorRow(unit, { w: bw, y, h: frontH, z: d / 2 - DOOR, count: columns, mat: wood });
+      addMesh(unit, box(bw - 0.01, GROOVE, 0.004), shadow(), [0, y + frontH + GROOVE / 2, d / 2 - DOOR + 0.002]);
+    }
+    group.add(unit);
+  };
+  const stepW = STEP_BAY_W / 2;
+  block(STEP_BAY_W / 2, w - STEP_BAY_W, PLATFORM_H, 2, 1);
+  block(-w / 2 + stepW * 1.5, stepW, PLATFORM_H / 2, 1, 1);
+  block(-w / 2 + stepW * 0.5, stepW, PLATFORM_H, 1, 2);
+  // Anti-slip strips on both treads
+  for (const [x, y] of [
+    [-w / 2 + stepW * 1.5, PLATFORM_H / 2],
+    [-w / 2 + stepW * 0.5, PLATFORM_H],
+  ]) {
+    addMesh(group, box(stepW - 0.06, 0.003, 0.012), makeMat('#A98E6B', 0.95), [x, y + 0.001, d / 2 - 0.03]);
   }
-  drawers.position.x = footX;
-  group.add(drawers);
-
-  addFootVanity(group, footW, footX, mainFront);
 
   const mattressW = Math.min(1.37, w - 0.1);
   const mattressD = mainD - 0.025;
@@ -723,7 +792,7 @@ export const BUILT_IN_ITEM_BUILDERS: Record<string, ProceduralBuilderFn> = {
   tatami_platform: buildTatamiPlatform,
   tatami_steps: buildTatamiSteps,
   vanity_divider: buildVanityDivider,
-  desk_joined: buildJoinedDesk,
+  bed_desk_unit: buildBedDeskUnit,
   entry_shoe_niche: buildEntryShoeNiche,
   under_loft_wardrobe: buildUnderLoftWardrobe,
 };

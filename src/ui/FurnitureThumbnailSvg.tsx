@@ -100,7 +100,7 @@ const BUILT_IN_DRAWINGS: Record<
       <path d="M64 28 L77 12 H84 L71 28 V40 H64 Z" fill={OAK} stroke={STROKE} strokeWidth="1.2" strokeLinejoin="round" />
     </>
   ),
-  desk_joined: (color) => (
+  bed_desk_unit: (color) => (
     <>
       <path d="M12 40 H26 V58 H12 Z" fill="#F4EFE8" stroke={STROKE} strokeWidth="1.35" />
       <path d="M12 34 L22 27 H88 L80 34 Z" fill={color} stroke={STROKE} strokeWidth="1.2" strokeLinejoin="round" />
