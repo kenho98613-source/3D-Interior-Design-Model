@@ -5,9 +5,143 @@ interface FurnitureThumbnailSvgProps {
   category: FurnitureCategory;
   generatorKey?: string;
   colorHex: string;
+  /** Real width in metres, for drawings whose door count follows it */
+  widthM?: number;
   sourceType?: 'procedural' | 'glb';
   className?: string;
 }
+
+const STROKE = '#6E5C4D';
+const OAK = '#D8B890';
+const LED = '#FFE3B3';
+
+/** Drawings for the pieces in `data/builtInCatalog.ts`, keyed by generator. */
+const BUILT_IN_DRAWINGS: Record<
+  string,
+  (color: string, widthM: number) => React.ReactNode
+> = {
+  fridge_slim: (color) => (
+    <>
+      <rect x="35" y="7" width="26" height="51" rx="2.5" fill={color} stroke={STROKE} strokeWidth="1.35" />
+      <line x1="35" y1="37" x2="61" y2="37" stroke={STROKE} strokeWidth="1.1" />
+      <path d="M57 23 V33 M57 41 V48" stroke={STROKE} strokeWidth="1.6" strokeLinecap="round" />
+      <rect x="44" y="13" width="8" height="3" rx="1" fill={STROKE} />
+    </>
+  ),
+  fridge_french: (color) => (
+    <>
+      <rect x="29" y="7" width="38" height="51" rx="2.5" fill={color} stroke={STROKE} strokeWidth="1.35" />
+      <path d="M48 7 V38 M29 38 H67" stroke={STROKE} strokeWidth="1.1" />
+      <path d="M45 19 V32 M51 19 V32 M38 43 H58" stroke={STROKE} strokeWidth="1.6" strokeLinecap="round" />
+    </>
+  ),
+  fridge_retro_mini: (color) => (
+    <>
+      <path d="M37 54 V59 M59 54 V59" stroke={STROKE} strokeWidth="2.2" />
+      <rect x="31" y="22" width="34" height="33" rx="8" fill={color} stroke={STROKE} strokeWidth="1.35" />
+      <rect x="34" y="25" width="28" height="27" rx="6" fill="none" stroke={STROKE} strokeOpacity="0.45" />
+      <path d="M57 33 V41 M43 30 H52" stroke={STROKE} strokeWidth="1.8" strokeLinecap="round" />
+    </>
+  ),
+  ceiling_wardrobe: (color, widthM) => {
+    // Same door count as the 3D model
+    const doors = Math.max(1, Math.round(widthM / 0.5));
+    const w = Math.max(20, Math.min(72, widthM * 36));
+    const left = 48 - w / 2;
+    return (
+      <>
+        <rect x={left} y="8" width={w} height="32" fill={color} stroke={STROKE} strokeWidth="1.35" />
+        {Array.from({ length: doors }, (_, i) => {
+          const x = left + (w * i) / doors;
+          const pull = i % 2 === 0 && i < doors - 1 ? x + w / doors - 3 : x + 3;
+          return (
+            <g key={i}>
+              {i > 0 && <path d={`M${x} 8 V40`} stroke={STROKE} strokeOpacity="0.6" />}
+              <path d={`M${pull} 29 V35`} stroke={STROKE} strokeWidth="1.5" strokeLinecap="round" />
+            </g>
+          );
+        })}
+        <rect x={left} y="39" width={w} height="2.4" fill={OAK} />
+      </>
+    );
+  },
+  ceiling_wardrobe_reeded: (color) => (
+    <>
+      <rect x="22" y="8" width="52" height="33" fill={color} stroke={STROKE} strokeWidth="1.35" />
+      <rect x="25" y="11" width="22" height="27" fill="#E7F1F6" stroke="#7CA2B5" />
+      <rect x="49" y="11" width="22" height="27" fill="#E7F1F6" stroke="#7CA2B5" />
+      <path
+        d="M29 12 V37 M33 12 V37 M37 12 V37 M41 12 V37 M53 12 V37 M57 12 V37 M61 12 V37 M65 12 V37"
+        stroke="#7CA2B5"
+        strokeOpacity="0.55"
+      />
+    </>
+  ),
+  ceiling_cabinet_desk: (color) => (
+    <>
+      <path d="M26 30 H70 L78 50 H18 Z" fill={LED} fillOpacity="0.5" />
+      <rect x="20" y="8" width="56" height="20" fill={color} stroke={STROKE} strokeWidth="1.35" />
+      <path d="M48 8 V28" stroke={STROKE} strokeOpacity="0.6" />
+      <rect x="23" y="28" width="50" height="2.4" fill="#F5B95F" />
+      <rect x="22" y="50" width="52" height="3" rx="1" fill={OAK} stroke={STROKE} />
+      <path d="M26 53 V59 M70 53 V59" stroke={STROKE} strokeWidth="1.6" />
+    </>
+  ),
+  tatami_platform: (color) => (
+    <>
+      <path d="M12 40 L28 24 H86 L78 40 Z" fill="#CFC79C" stroke={STROKE} strokeWidth="1.2" strokeLinejoin="round" />
+      <rect x="12" y="40" width="66" height="17" fill={color} stroke={STROKE} strokeWidth="1.35" />
+      <path d="M78 40 L86 24 V41 L78 57 Z" fill={OAK} stroke={STROKE} strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M34 40 V57 M56 40 V57" stroke={STROKE} strokeOpacity="0.6" />
+      <path d="M20 45 H26 M42 45 H48 M64 45 H70" stroke={STROKE} strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M14 37 L27 22 H65 L55 37 Z" fill="#FAF7F2" stroke={STROKE} strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M14 33 L27 18 H65 L55 33 V37 H14 Z" fill="#F3ECE2" stroke={STROKE} strokeWidth="1.2" strokeLinejoin="round" />
+    </>
+  ),
+  tatami_steps: (color) => (
+    <>
+      <path d="M24 57 V43 H72 V57 Z" fill={color} stroke={STROKE} strokeWidth="1.35" />
+      <path d="M24 43 L31 37 H79 L72 43 Z" fill={OAK} stroke={STROKE} strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="M31 37 V24 H79 V37 Z" fill={color} stroke={STROKE} strokeWidth="1.35" />
+      <path d="M31 24 L38 18 H86 L79 24 Z" fill={OAK} stroke={STROKE} strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="M72 57 L86 45 V18" stroke={STROKE} strokeWidth="1.1" fill="none" />
+      <path d="M44 48 H52 M51 29 H59" stroke={STROKE} strokeWidth="1.7" strokeLinecap="round" />
+    </>
+  ),
+  vanity_divider: (color) => (
+    <>
+      <path d="M36 35 V19 A12 12 0 0 1 60 19 V35 Z" fill={LED} />
+      <path d="M38.5 35 V19.5 A9.5 9.5 0 0 1 57.5 19.5 V35 Z" fill="#E7F1F6" stroke={STROKE} strokeWidth="1.2" />
+      <rect x="26" y="37" width="44" height="21" fill={color} stroke={STROKE} strokeWidth="1.35" />
+      <rect x="25" y="35" width="46" height="3" rx="1" fill={OAK} stroke={STROKE} strokeWidth="0.9" />
+      <path d="M26 44 H70 M48 44 V58" stroke={STROKE} strokeOpacity="0.6" />
+      <path d="M45 41 H51 M45.5 48 V52 M50.5 48 V52" stroke={STROKE} strokeWidth="1.4" strokeLinecap="round" />
+    </>
+  ),
+  entry_shoe_niche: (color) => (
+    <>
+      <rect x="22" y="8" width="52" height="20" fill={OAK} stroke={STROKE} strokeWidth="1.35" />
+      <rect x="25" y="10" width="46" height="2.4" fill="#FFF3DB" />
+      <rect x="28" y="15" width="11" height="7" rx="1" fill="#FBF9F5" stroke={STROKE} strokeWidth="0.9" />
+      <path d="M31.7 15 V22 M35.4 15 V22" stroke={STROKE} strokeWidth="0.8" />
+      <path d="M48 15 V20 M53 15 V20" stroke={STROKE} strokeWidth="1.4" strokeLinecap="round" />
+      <rect x="58" y="23" width="9" height="4" rx="1" fill="#8C5A3C" />
+      <rect x="22" y="28" width="52" height="26" fill={color} stroke={STROKE} strokeWidth="1.35" />
+      <path d="M39.3 28 V54 M56.6 28 V54" stroke={STROKE} strokeOpacity="0.6" />
+      <path d="M36.5 32 V37 M42 32 V37 M59.5 32 V37" stroke={STROKE} strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M26 54 V59 M70 54 V59" stroke={STROKE} strokeWidth="1.5" />
+    </>
+  ),
+  under_loft_wardrobe: (color) => (
+    <>
+      <rect x="17" y="8" width="62" height="6" rx="2" fill={OAK} stroke={STROKE} strokeWidth="1.2" />
+      <rect x="22" y="16" width="52" height="40" fill={color} stroke={STROKE} strokeWidth="1.35" />
+      <path d="M39.3 16 V56 M56.6 16 V56" stroke={STROKE} strokeOpacity="0.6" />
+      <path d="M36.5 32 V40 M42 32 V40 M59.5 32 V40" stroke={STROKE} strokeWidth="1.5" strokeLinecap="round" />
+      <rect x="24" y="56" width="48" height="2.5" fill={STROKE} fillOpacity="0.5" />
+    </>
+  ),
+};
 
 /**
  * Minimalist Warm Cream Atelier vector illustration for each furniture catalog item.
@@ -18,6 +152,7 @@ export const FurnitureThumbnailSvg: React.FC<FurnitureThumbnailSvgProps> = ({
   category,
   generatorKey = '',
   colorHex,
+  widthM = 1.5,
   sourceType = 'procedural',
   className = 'h-16 w-24',
 }) => {
@@ -65,6 +200,23 @@ export const FurnitureThumbnailSvg: React.FC<FurnitureThumbnailSvgProps> = ({
         >
           GLB
         </text>
+      </svg>
+    );
+  }
+
+  const builtInDrawing = Object.prototype.hasOwnProperty.call(BUILT_IN_DRAWINGS, generatorKey)
+    ? BUILT_IN_DRAWINGS[generatorKey]
+    : undefined;
+  if (builtInDrawing) {
+    const hung = generatorKey.startsWith('ceiling_');
+    return (
+      <svg viewBox="0 0 96 68" fill="none" className={className} aria-hidden="true">
+        {hung ? (
+          <path d="M8 7 H88" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
+        ) : (
+          <ellipse cx="48" cy="60" rx="33" ry="3.5" fill={shadow} />
+        )}
+        {builtInDrawing(colorHex, widthM)}
       </svg>
     );
   }

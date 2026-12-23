@@ -41,12 +41,13 @@ import {
 } from '../store/useModelStore';
 import type {
   CameraMode,
-  HelperRoomVariant,
   LightingPreset,
   RoomId,
 } from '../types/model';
 import { exportLayoutFile, importLayoutFile } from '../persistence/layoutPersistence';
 import { CatalogDrawer } from './CatalogDrawer';
+import { MeasureToggles } from './MeasurePanel';
+import { SchemesMenu } from './SchemesMenu';
 import { ExportMenuItems } from './ExportMenuItems';
 import { MiniMap2D } from './MiniMap2D';
 import { LoftHeadroomNotice } from './SurveyStatusCard';
@@ -79,31 +80,11 @@ const ROOM_STRIP_ITEMS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'living', label: '客廳', icon: Armchair },
-  { id: 'helper', label: '工人姐姐房', icon: Home },
+  { id: 'helper', label: '工人姐姐區', icon: Home },
   { id: 'master', label: '主人房', icon: BedDouble },
   { id: 'single', label: '單人房', icon: BedSingle },
   { id: 'kitchen', label: '廚房', icon: UtensilsCrossed },
   { id: 'bath', label: '浴室', icon: Bath },
-];
-
-const HELPER_VARIANTS: {
-  id: HelperRoomVariant;
-  label: string;
-  shortLabel: string;
-  tooltip: string;
-}[] = [
-  {
-    id: 'optionA',
-    label: '方案 A：平地步入牆櫃',
-    shortLabel: '方案 A',
-    tooltip: FRAMING_PLAN.helperRoom.optionA.subtitleZh,
-  },
-  {
-    id: 'optionB',
-    label: '方案 B：參考圖閣樓牆櫃',
-    shortLabel: '方案 B',
-    tooltip: FRAMING_PLAN.helperRoom.optionB.subtitleZh,
-  },
 ];
 
 type WalkDirectionId = 'forward' | 'backward' | 'left' | 'right';
@@ -120,7 +101,7 @@ function detectTouchOrCompact(): boolean {
  * Confirmed Hybrid UI Style (strictly scoped via `absolute inset-0` inside the
  * `relative flex-1` 3D viewport container so it NEVER overlaps external `ItemInspectorDock`):
  * - Style 3 Spatial Glass Floating HUD (top glass island, compact secondary pill with
- *   Helper Room A/B, Lighting, `度尺`, `鎖定原點`, Cutaway Walls, Undo/Redo, Layout menu;
+ *   Lighting, `度尺`, `鎖定原點`, Cutaway Walls, Undo/Redo, Layout menu;
  *   middle-right Zoom +/- & Reset View controls; bottom-left room quick-teleport strip +
  *   FP mobile walk pad; bottom-right live 2D mini-map; locked Framing Plan amber toast)
  * - Style 1 Warm Cream Atelier Collapsible Right-Hand Catalog & Plugins Drawer
@@ -128,7 +109,6 @@ function detectTouchOrCompact(): boolean {
 export const HybridHUD: React.FC = () => {
   const cameraMode = useModelStore((s) => s.cameraMode);
   const activeRoom = useModelStore((s) => s.activeRoom);
-  const helperVariant = useModelStore((s) => s.helperVariant);
   const lightingPreset = useModelStore((s) => s.lightingPreset);
   const showLockOverlay = useModelStore((s) => s.showLockOverlay);
   const showCutawayWalls = useModelStore((s) => s.showCutawayWalls);
@@ -144,7 +124,6 @@ export const HybridHUD: React.FC = () => {
 
   const setCameraMode = useModelStore((s) => s.setCameraMode);
   const requestTeleport = useModelStore((s) => s.requestTeleport);
-  const setHelperVariant = useModelStore((s) => s.setHelperVariant);
   const setLightingPreset = useModelStore((s) => s.setLightingPreset);
   const toggleLockOverlay = useModelStore((s) => s.toggleLockOverlay);
   const toggleCutawayWalls = useModelStore((s) => s.toggleCutawayWalls);
@@ -243,7 +222,7 @@ export const HybridHUD: React.FC = () => {
     return () => window.removeEventListener('pointerdown', onPointerDown);
   }, [menuOpen]);
 
-  // Global keyboard shortcuts for Undo / Redo & Esc to exit Measure Mode
+  // Global keyboard shortcuts for Undo / Redo (MeasureTool3D owns the measuring keys)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -254,10 +233,6 @@ export const HybridHUD: React.FC = () => {
           target.tagName === 'SELECT' ||
           target.isContentEditable)
       ) {
-        return;
-      }
-      if (e.key === 'Escape' && useModelStore.getState().measureMode) {
-        setMeasureMode(false);
         return;
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
@@ -274,7 +249,7 @@ export const HybridHUD: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, redo, setMeasureMode]);
+  }, [undo, redo]);
 
   // Zero-rerender lightweight FPS telemetry update (~2x/sec)
   useEffect(() => {
@@ -479,50 +454,23 @@ export const HybridHUD: React.FC = () => {
         </div>
 
         {/* Row 2: Compact Single-Row Secondary Controls + Overflow-Safe Layout Menu */}
-        <div className="pointer-events-none flex max-w-full items-center justify-center gap-1.5">
+        <div className="pointer-events-none relative z-10 flex max-w-full items-center justify-center gap-1.5">
+          {/* Outside the scroll pill so its panel never clips */}
+          <SchemesMenu onToast={showToast} />
+
           {/* Scrollable single-row controls pill */}
           <div
             onTouchStart={(e) => e.stopPropagation()}
             style={{ touchAction: 'pan-x', scrollbarWidth: 'none' }}
-            className="pointer-events-auto spatial-glass flex max-w-[calc(100%-64px)] flex-nowrap items-center gap-1.5 overflow-x-auto rounded-full px-2 py-1 sm:max-w-[calc(100%-78px)] sm:px-3"
+            className="pointer-events-auto spatial-glass flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto rounded-full px-2 py-1 sm:px-3"
           >
-            {/* Helper's Room Option A / Option B One-Click Switcher */}
-            <div
-              className="flex shrink-0 items-center gap-0.5 rounded-full bg-[#EAE2D6]/75 p-0.5"
-              role="group"
-              aria-label="工人姐姐房方案一鍵切換"
-            >
-              {HELPER_VARIANTS.map((v) => {
-                const isActive = helperVariant === v.id;
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => setHelperVariant(v.id)}
-                    style={{ touchAction: 'manipulation' }}
-                    title={v.tooltip}
-                    className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium transition sm:px-2.5 ${
-                      isActive
-                        ? 'bg-white text-cream-espresso shadow-sm ring-1 ring-cream-oak/60'
-                        : 'text-cream-taupe hover:text-cream-espresso'
-                    }`}
-                  >
-                    <span className="hidden 2xl:inline">{v.label}</span>
-                    <span className="2xl:hidden">{v.shortLabel}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="h-3.5 w-px shrink-0 bg-cream-sand/90" />
-
             {/* Interactive Measure / Ruler Tool Toggle (`度尺`) */}
             <button
               type="button"
               onClick={() => setMeasureMode(!measureMode)}
               aria-pressed={measureMode}
               style={{ touchAction: 'manipulation' }}
-              title="開啟／結束兩點量度度尺（顯示 mm 及香港呎吋）"
+              title="開啟／結束度尺（鍵盤輸入 DI，如 AutoCAD）"
               className={`flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition ${
                 measureMode
                   ? 'bg-[#B86B35] text-white shadow-sm ring-1 ring-[#9E5220]/40'
@@ -723,12 +671,10 @@ export const HybridHUD: React.FC = () => {
           </div>
         </div>
 
-        {helperVariant === 'optionB' && (
-          <LoftHeadroomNotice
-            alertOnly
-            className="pointer-events-auto max-w-[min(92%,30rem)] shadow-sm"
-          />
-        )}
+        <LoftHeadroomNotice
+          alertOnly
+          className="pointer-events-auto max-w-[min(92%,30rem)] shadow-sm"
+        />
 
         {/* Active Measure Mode Compact Status Pill */}
         {measureMode ? (
@@ -737,11 +683,8 @@ export const HybridHUD: React.FC = () => {
             className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#B86B35]/50 bg-[#FFF7EA]/94 px-3 py-1 text-[11px] font-medium text-[#7A3B14] shadow-sm backdrop-blur-md"
           >
             <Ruler className="h-3.5 w-3.5 shrink-0 text-[#B86B35]" />
-            <span>
-              {pendingMeasureStart
-                ? '已定起點 — 請點擊第二點完成量度'
-                : '度尺模式：點擊空間內兩點即可量度真實距離'}
-            </span>
+            <span>{pendingMeasureStart ? '點選第二點' : '點選第一點'}</span>
+            <MeasureToggles />
             <button
               type="button"
               onClick={() => setMeasureMode(false)}

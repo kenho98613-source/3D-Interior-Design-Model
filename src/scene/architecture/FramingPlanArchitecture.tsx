@@ -2,7 +2,7 @@ import React from 'react';
 import { FRAMING_PLAN, useModelStore } from '../../store/useModelStore';
 import { useArchitectureTextures } from './materials';
 import { WallAndOpenings } from './WallAndOpenings';
-import { HelperRoomCabinet } from './HelperRoomCabinet';
+import { McbPanel } from './McbPanel';
 import { WetZonesAndMillwork } from './WetZonesAndMillwork';
 import { Plan2DOverlay } from './Plan2DOverlay';
 
@@ -85,7 +85,7 @@ const InteriorLightingRig: React.FC = () => {
  *   pale oak slats, light terrazzo wet-zone tiles, reeded glass, framed art)
  * - Exact structural walls, W1-W5 windows with cutouts + AC platforms + W3 statutory badge
  * - Single Bedroom full-height reeded glass partition & Master Bedroom cream partition
- * - Wall-Cabinet Helper's Room live Option A / Option B toggle
+ * - Open helper's corner: no partitions, only the MCB panel once it is surveyed
  * - Concrete VBK Bathroom & Enclosed Kitchen interiors + TV Feature Wall
  * - Smart 3D cutaway, FP full ceiling + 3000K linear LED coves, and 2D plan annotations
  */
@@ -162,8 +162,8 @@ export const FramingPlanArchitecture: React.FC = () => {
       {/* === 2. IMMUTABLE FRAMING PLAN WALLS, WINDOWS, DOORS & GLASS PARTITION === */}
       <WallAndOpenings />
 
-      {/* === 3. WALL-CABINET HELPER'S ROOM (LIVE OPTION A / OPTION B) === */}
-      <HelperRoomCabinet />
+      {/* === 3. HELPER'S CORNER: OPEN, EVERYTHING IN IT IS MOVABLE FURNITURE === */}
+      <McbPanel />
 
       {/* === 4. TV FEATURE WALL, VBK WET ZONES, FP CEILING & LED COVES === */}
       <WetZonesAndMillwork />

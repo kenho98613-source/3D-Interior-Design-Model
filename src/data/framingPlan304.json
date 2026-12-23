@@ -338,19 +338,6 @@
       "swingDirection": "folding",
       "locked": false,
       "passableInFP": true
-    },
-    {
-      "id": "DOOR_HELPER_A",
-      "label": "工人姐姐房牆櫃隱藏趟門（720mm，方案 A）",
-      "wallId": "helper_cabinet_west",
-      "start": [5.065, 2.52],
-      "end": [5.065, 3.24],
-      "width": 0.72,
-      "height": 2.15,
-      "kind": "helper_door",
-      "swingDirection": "sliding",
-      "locked": false,
-      "passableInFP": true
     }
   ],
   "rooms": [
@@ -407,14 +394,14 @@
     },
     {
       "id": "helper",
-      "nameZh": "牆櫃工人姐姐房",
-      "nameEn": "Helper's Cabinet Room",
+      "nameZh": "工人姐姐區（開放）",
+      "nameEn": "Helper's Open Corner",
       "bounds": { "minX": 5.065, "maxX": 6.165, "minZ": 2.425, "maxZ": 4.525 },
       "areaSqm": 2.31,
       "areaSqft": 24.9,
       "fpSpawn": {
-        "position": [5.52, 1.6, 2.95],
-        "yaw": 3.0,
+        "position": [3.6, 1.6, 2.75],
+        "yaw": -1.84,
         "pitch": -0.1
       },
       "orbitFocus": {
@@ -467,23 +454,11 @@
       "maxZ": 4.525
     },
     "corridorWallClearLengthM": 2.177,
-    "optionA": {
-      "titleZh": "方案 A：落地全高牆櫃獨立工人房（預設推薦）",
-      "subtitleZh": "完整 2.50m 站立淨高 · 450mm 儲物單人床 · 實心趟門 · 高位 300mm 透光氣窗與靜音換氣扇",
-      "bedHeightM": 0.45,
-      "standingHeadroomM": 2.5,
-      "transomHeightM": 0.3,
-      "doorwayZ": [2.52, 3.24],
-      "coffeeNicheZ": [3.34, 4.42]
-    },
-    "optionB": {
-      "titleZh": "方案 B：上床下櫃閣樓牆櫃（1:1 還原參考圖）",
-      "subtitleZh": "下層 1.45m 發光茶水收納架＋白紗簾＋咖啡吧 · 直梯 · 上層圓弧橡木護欄閣樓床（需覆核天花陣位）",
-      "lowerPantryHeightM": 1.45,
-      "deckThicknessM": 0.09,
-      "upperLoftHeadroomM": 0.98,
-      "ladderCenterZ": 2.78,
-      "coffeeNicheZ": [3.82, 4.46]
+    "loft": {
+      "titleZh": "工人姐姐閣樓床：上床下櫃",
+      "subtitleZh": "床板底淨高 1.45 m，下方放三門衣櫃；上層連護欄及直梯（需覆核天花陣位）",
+      "underDeckHeightM": 1.45,
+      "deckThicknessM": 0.09
     }
   },
   "staticColliders": [
@@ -497,8 +472,7 @@
     { "id": "col_vbk_kitchen_zone", "label": "廚房 VBK 固定濕區", "minX": 4.48, "maxX": 6.18, "minZ": -1.38, "maxZ": 0.78, "locked": true, "category": "vbk_wall" },
     { "id": "col_main_door_swing", "label": "大門開啟淨空區（禁止擺放傢私）", "minX": 5.32, "maxX": 6.165, "minZ": 1.42, "maxZ": 2.38, "locked": true, "category": "door_swing_clearance" },
     { "id": "col_part_master", "label": "主人房分隔牆", "minX": 0, "maxX": 2.08, "minZ": 2.0, "maxZ": 2.09, "locked": false, "category": "interior_partition" },
-    { "id": "col_part_single_south", "label": "單人房玻璃隔斷南段", "minX": 2.07, "maxX": 2.13, "minZ": 3.1, "maxZ": 4.525, "locked": false, "category": "interior_partition" },
-    { "id": "col_helper_cabinet_zone", "label": "客廳牆櫃工人姐姐房體塊", "minX": 5.05, "maxX": 6.165, "minZ": 2.42, "maxZ": 4.525, "locked": false, "category": "helper_cabinet" }
+    { "id": "col_part_single_south", "label": "單人房玻璃隔斷南段", "minX": 2.07, "maxX": 2.13, "minZ": 3.1, "maxZ": 4.525, "locked": false, "category": "interior_partition" }
   ],
   "fpWalkColliders": [
     { "id": "fp_ext_left", "minX": -0.25, "maxX": 0.02, "minZ": -0.3, "maxZ": 4.8, "locked": true, "category": "structural_wall" },
@@ -512,10 +486,7 @@
     { "id": "fp_bath_south", "minX": 2.86, "maxX": 4.52, "minZ": 1.99, "maxZ": 2.09, "locked": true, "category": "vbk_wall" },
     { "id": "fp_bath_east_top", "minX": 4.42, "maxX": 4.52, "minZ": 0, "maxZ": 1.16, "locked": true, "category": "vbk_wall" },
     { "id": "fp_part_master_left", "minX": 0, "maxX": 2.08, "minZ": 2.0, "maxZ": 2.09, "locked": false, "category": "interior_partition" },
-    { "id": "fp_part_single_south", "minX": 2.07, "maxX": 2.13, "minZ": 3.1, "maxZ": 4.525, "locked": false, "category": "interior_partition" },
-    { "id": "fp_helper_north_wall", "minX": 5.05, "maxX": 6.165, "minZ": 2.41, "maxZ": 2.48, "locked": false, "category": "helper_cabinet" },
-    { "id": "fp_helper_west_south_a", "minX": 5.04, "maxX": 5.12, "minZ": 3.24, "maxZ": 4.525, "locked": false, "category": "helper_cabinet", "variantOnly": "optionA" },
-    { "id": "fp_helper_block_b", "minX": 5.05, "maxX": 6.165, "minZ": 2.42, "maxZ": 4.525, "locked": false, "category": "helper_cabinet", "variantOnly": "optionB" }
+    { "id": "fp_part_single_south", "minX": 2.07, "maxX": 2.13, "minZ": 3.1, "maxZ": 4.525, "locked": false, "category": "interior_partition" }
   ],
   "pendingSurveyParams": {
     "status": "sales_brochure_verified_pending_handover_survey",

@@ -1,0 +1,232 @@
+import { FRAMING_PLAN, SURVEY } from '../data/plan';
+import type {
+  FurnitureCatalogItem,
+  FurnitureDimensions,
+  FurnitureInstance,
+  SizeLimits,
+} from '../types/model';
+
+/**
+ * The one place that decides how big a piece is and where it may stand: user-changed sizes,
+ * pieces that follow the ceiling, and collisions with the locked Framing Plan.
+ */
+
+type Axis = keyof FurnitureDimensions;
+
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+
+const WARDROBE_LIMITS: SizeLimits = { width: [0.4, 3], depth: [0.3, 0.8] };
+
+/** Y of the floating TV console that sits inside the built-in TV wall */
+export const FLOATING_TV_BASE_Y = 0.28;
+
+/** Which sizes the user may change, or null when the piece has a fixed size. */
+export function sizeLimitsOf(item: FurnitureCatalogItem): SizeLimits | null {
+  if (item.sourceType === 'glb') return null;
+  if (item.sizeLimits) return item.sizeLimits;
+  if (item.category !== 'wardrobe') return null;
+  return item.mount ? WARDROBE_LIMITS : { ...WARDROBE_LIMITS, height: [0.3, 2.5] };
+}
+
+/** Half extents of the axis-aligned box around a rotated footprint. */
+function halfExtents(width: number, depth: number, rotationY: number) {
+  const absCos = Math.abs(Math.cos(rotationY));
+  const absSin = Math.abs(Math.sin(rotationY));
+  return {
+    x: (absCos * width + absSin * depth) * 0.5,
+    z: (absSin * width + absCos * depth) * 0.5,
+  };
+}
+
+/** Clear height above a footprint: the ceiling, or the underside of a drop beam that crosses it. */
+export function ceilingHeightOver(
+  x: number,
+  z: number,
+  width: number,
+  depth: number,
+  rotationY: number
+): number {
+  const { netCeilingHeightM } = FRAMING_PLAN;
+  if (SURVEY.beamDropM <= 0) return netCeilingHeightM;
+  const half = halfExtents(width, depth, rotationY);
+  const underBeam = SURVEY.beams.some(
+    (b) => b.minX < x + half.x && b.maxX > x - half.x && b.minZ < z + half.z && b.maxZ > z - half.z
+  );
+  return underBeam ? netCeilingHeightM - SURVEY.beamDropM : netCeilingHeightM;
+}
+
+type Pose = Pick<FurnitureInstance, 'position' | 'rotationY' | 'size'>;
+
+/** Real size of a placed piece, before `scale`. */
+export function dimensionsOf(item: FurnitureCatalogItem, inst: Pose): FurnitureDimensions {
+  const limits = sizeLimitsOf(item);
+  const pick = (axis: Axis) => {
+    const range = limits?.[axis];
+    const custom = inst.size?.[axis];
+    return range && custom !== undefined ? clamp(custom, range[0], range[1]) : item.dimensions[axis];
+  };
+  const width = pick('width');
+  const depth = pick('depth');
+  const height =
+    item.mount === 'floor-to-ceiling'
+      ? ceilingHeightOver(inst.position[0], inst.position[2], width, depth, inst.rotationY)
+      : pick('height');
+  return { width, depth, height };
+}
+
+/** The catalog item with its dimensions replaced by the real size of this piece. */
+export function sizedItem(item: FurnitureCatalogItem, inst: Pose): FurnitureCatalogItem {
+  const dimensions = dimensionsOf(item, inst);
+  const same = (['width', 'depth', 'height'] as const).every(
+    (axis) => dimensions[axis] === item.dimensions[axis]
+  );
+  return same ? item : { ...item, dimensions };
+}
+
+interface Region {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+const isInKitchen = (x: number, z: number) => {
+  const { bounds } = FRAMING_PLAN.rooms.find((r) => r.id === 'kitchen')!;
+  return x > bounds.minX && z < bounds.maxZ;
+};
+
+/** Nearest centre that keeps the footprint inside `r`; centred when it is too big to fit. */
+function clampInside(x: number, z: number, half: { x: number; z: number }, r: Region, pad: number) {
+  const axis = (v: number, h: number, min: number, max: number) =>
+    max - min < 2 * (h + pad) ? (min + max) / 2 : clamp(v, min + pad + h, max - pad - h);
+  return {
+    x: axis(x, half.x, r.minX, r.maxX),
+    z: axis(z, half.z, r.minZ, r.maxZ),
+  };
+}
+
+/**
+ * Clamp a furniture item's (x, z) position against the immutable Framing Plan
+ * outer envelope, Concrete VBK wet zones, main entrance door clearance, and
+ * structural walls so furniture can glide smoothly along walls without penetrating them.
+ * A piece whose centre is dragged into the kitchen is kept inside the kitchen instead.
+ */
+export function clampFurniturePosition(
+  targetX: number,
+  targetZ: number,
+  width: number,
+  depth: number,
+  rotationY: number,
+  isRug = false
+): { x: number; z: number; blockedBy: string | null } {
+  const half = halfExtents(width, depth, rotationY);
+  const pad = Math.max(0.02, SURVEY.plasterM + 0.005);
+  const { envelope } = FRAMING_PLAN;
+
+  if (isInKitchen(targetX, targetZ)) {
+    const { bounds } = FRAMING_PLAN.rooms.find((r) => r.id === 'kitchen')!;
+    const inside = clampInside(targetX, targetZ, half, bounds, 0.015);
+    const moved = inside.x !== targetX || inside.z !== targetZ;
+    return { ...inside, blockedBy: moved ? '廚房牆身（不可改動）' : null };
+  }
+
+  const hall: Region = {
+    minX: envelope.minX,
+    maxX: envelope.maxX,
+    minZ: envelope.hallMinZ,
+    maxZ: envelope.hallMaxZ,
+  };
+  let { x, z } = clampInside(targetX, targetZ, half, hall, pad);
+  let blockedBy: string | null = null;
+
+  if (x !== targetX || z !== targetZ) {
+    blockedBy = 'Framing Plan 外牆／主力結構牆（不可改動）';
+  }
+
+  for (let pass = 0; pass < 2; pass++) {
+    for (const col of FRAMING_PLAN.staticColliders) {
+      if (isRug && col.category === 'door_swing_clearance') continue;
+      if (col.category === 'structural_wall') continue; // Already handled by outer envelope clamp
+
+      const overlapX = Math.min(x + half.x, col.maxX) - Math.max(x - half.x, col.minX);
+      const overlapZ = Math.min(z + half.z, col.maxZ) - Math.max(z - half.z, col.minZ);
+
+      if (overlapX > 0.001 && overlapZ > 0.001) {
+        if (overlapX < overlapZ) {
+          const centerColX = (col.minX + col.maxX) * 0.5;
+          x += x < centerColX ? -(overlapX + 0.002) : overlapX + 0.002;
+        } else {
+          const centerColZ = (col.minZ + col.maxZ) * 0.5;
+          z += z < centerColZ ? -(overlapZ + 0.002) : overlapZ + 0.002;
+        }
+        if (col.locked) {
+          blockedBy = col.label ?? 'Framing Plan 結構鎖定區';
+        }
+      }
+    }
+    // Re-clamp outer envelope after push-out
+    ({ x, z } = clampInside(x, z, half, hall, pad));
+  }
+
+  return { x, z, blockedBy };
+}
+
+/**
+ * Apply a wished position to a piece: keep it out of the walls, and put it at the right height
+ * (against the ceiling for hanging cabinets, inside the TV wall for the floating console).
+ */
+export function settle(
+  inst: FurnitureInstance,
+  item: FurnitureCatalogItem,
+  x = inst.position[0],
+  z = inst.position[2]
+): { inst: FurnitureInstance; blockedBy: string | null } {
+  const { width, depth, height } = dimensionsOf(item, inst);
+  const clamped = clampFurniturePosition(
+    x,
+    z,
+    width,
+    depth,
+    inst.rotationY,
+    item.category === 'rug'
+  );
+  const y =
+    item.mount === 'ceiling'
+      ? ceilingHeightOver(clamped.x, clamped.z, width, depth, inst.rotationY) - height
+      : item.mount === 'floor-to-ceiling'
+        ? 0
+        : inst.position[1];
+  return {
+    inst: { ...inst, position: [clamped.x, y, clamped.z] },
+    blockedBy: clamped.blockedBy,
+  };
+}
+
+/**
+ * Change one or more sizes. The back stays where it is, so a cabinet against a wall grows into
+ * the room instead of through the wall.
+ */
+export function resized(
+  inst: FurnitureInstance,
+  item: FurnitureCatalogItem,
+  patch: Partial<FurnitureDimensions>
+): FurnitureInstance {
+  const limits = sizeLimitsOf(item);
+  if (!limits) return inst;
+  const size: { -readonly [axis in Axis]?: number } = { ...inst.size };
+  for (const axis of ['width', 'depth', 'height'] as const) {
+    const range = limits[axis];
+    const value = patch[axis];
+    if (range && value !== undefined && Number.isFinite(value)) {
+      size[axis] = clamp(value, range[0], range[1]);
+    }
+  }
+  const next = { ...inst, size };
+  const grow = (dimensionsOf(item, next).depth - dimensionsOf(item, inst).depth) / 2;
+  return settle(
+    next,
+    item,
+    inst.position[0] + Math.sin(inst.rotationY) * grow,
+    inst.position[2] + Math.cos(inst.rotationY) * grow
+  ).inst;
+}

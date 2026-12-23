@@ -11,7 +11,7 @@ const LOFT_TONE = {
   infeasible: 'border-red-300 bg-red-50 text-red-800',
 } as const;
 
-/** Option B headroom result; `alertOnly` hides it unless the beam actually causes a problem */
+/** Loft bed headroom result; `alertOnly` hides it unless the beam actually causes a problem */
 export const LoftHeadroomNotice: React.FC<{ alertOnly?: boolean; className?: string }> = ({
   alertOnly = false,
   className = '',

@@ -2,7 +2,6 @@ import type {
   FramingPlanSpec,
   FurnitureCatalogItem,
   FurnitureInstance,
-  HelperRoomVariant,
   RoomId,
   WallSegment,
 } from '../types/model';
@@ -38,7 +37,6 @@ export interface TvMillworkFootprint {
 export interface FloorPlanInput {
   plan: FramingPlanSpec;
   lines: readonly BomLine[];
-  helperVariant: HelperRoomVariant;
   tvMillwork: TvMillworkFootprint;
   dateLabel: string;
 }
@@ -289,9 +287,11 @@ interface PlacedPiece {
   box: Rect;
   fill: string;
   isRug: boolean;
+  /** Hangs from the ceiling: drawn dashed, over what stands below it */
+  isHung: boolean;
 }
 
-export function buildFloorPlanSvg({ plan, lines, helperVariant, tvMillwork, dateLabel }: FloorPlanInput): string {
+export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorPlanInput): string {
   const out: string[] = [];
   const wallRects = new Map(plan.walls.map((w) => [w.id, wallRect(w)]));
   const wallOf = (id: string): Rect => {
@@ -321,7 +321,7 @@ export function buildFloorPlanSvg({ plan, lines, helperVariant, tvMillwork, date
     clear: { minX: bathEast.maxX, maxX: envelope.maxX, minZ: kitchenSouth.maxZ, maxZ: living.minZ },
   });
 
-  // ---- Floor, fixed millwork and helper room zone ----
+  // ---- Floor and fixed millwork ----
   out.push(planRect({ minX: 0, maxX: envelope.maxX, minZ: 0, maxZ: envelope.hallMaxZ }, 'fill="#FBF9F5"'));
   out.push(planRect(kitchen, 'fill="#F3EFE8"'));
   out.push(planRect(bath, 'fill="#F3EFE8"'));
@@ -332,7 +332,6 @@ export function buildFloorPlanSvg({ plan, lines, helperVariant, tvMillwork, date
     maxZ: tvMillwork.frontZ,
   };
   out.push(planRect(tv, 'fill="#EFE7DB" stroke="#A08B73" stroke-width="0.2" stroke-dasharray="1.2 0.8"'));
-  out.push(planRect(helper, 'fill="none" stroke="#B5845A" stroke-width="0.3" stroke-dasharray="1.6 1"'));
 
   // ---- Furniture: rugs at the bottom, then large pieces before small ones ----
   const pieces: PlacedPiece[] = lines
@@ -341,17 +340,19 @@ export function buildFloorPlanSvg({ plan, lines, helperVariant, tvMillwork, date
       if (!item) return [];
       return l.instances.map((inst) => {
         const points = footprint(inst, item);
-        return { no: l.no, points, box: boundsOf(points), fill: l.colorHex, isRug: item.category === 'rug' };
+        return { no: l.no, points, box: boundsOf(points), fill: l.colorHex, isRug: item.category === 'rug', isHung: item.mount === 'ceiling' };
       });
     })
     .sort(
       (a, b) =>
-        Number(b.isRug) - Number(a.isRug) || overlapArea(b.box, b.box) - overlapArea(a.box, a.box)
+        Number(b.isRug) - Number(a.isRug) ||
+        Number(a.isHung) - Number(b.isHung) ||
+        overlapArea(b.box, b.box) - overlapArea(a.box, a.box)
     );
   for (const p of pieces) {
     const pts = p.points.map(([x, z]) => `${n(px(x))},${n(pz(z))}`).join(' ');
     out.push(
-      `<polygon points="${pts}" fill="${esc(p.fill)}" fill-opacity="${p.isRug ? 0.4 : 0.85}" stroke="#6E5C4D" stroke-width="0.25" stroke-linejoin="round"${p.isRug ? ' stroke-dasharray="1 0.6"' : ''}/>`
+      `<polygon points="${pts}" fill="${esc(p.fill)}" fill-opacity="${p.isHung ? 0.25 : p.isRug ? 0.4 : 0.85}" stroke="#6E5C4D" stroke-width="0.25" stroke-linejoin="round"${p.isRug || p.isHung ? ' stroke-dasharray="1 0.6"' : ''}/>`
     );
   }
 
@@ -409,15 +410,6 @@ export function buildFloorPlanSvg({ plan, lines, helperVariant, tvMillwork, date
 
   const leaf = 'fill="#E9D5B7" stroke="#6E5843" stroke-width="0.2"';
   for (const door of plan.doors) {
-    if (door.id === 'DOOR_HELPER_A') {
-      if (helperVariant !== 'optionA') continue;
-      const [x, z1] = door.start;
-      const z2 = door.end[1];
-      out.push(line(px(x), pz(z1), px(x), pz(z2), '#FFFFFF', 1));
-      out.push(planRect({ minX: x - 0.02, maxX: x + 0.02, minZ: z2, maxZ: z2 + door.width }, leaf));
-      labels.push(label(x + 0.1, (z1 + z2) / 2, `趟門 ${fmt(mm(door.width))}`, true));
-      continue;
-    }
     const r = openingRect(door, wallOf(door.wallId));
     const cx = (r.minX + r.maxX) / 2;
     const cz = (r.minZ + r.maxZ) / 2;
@@ -519,7 +511,7 @@ export function buildFloorPlanSvg({ plan, lines, helperVariant, tvMillwork, date
   out.push(text(tx, 13, plan.unitNameZh, { size: 5.6, weight: 700 }));
   out.push(text(tx, 20, '傢俬佈置及平面尺寸圖', { size: 4.2, weight: 700 }));
   out.push(
-    text(tx, 26, `工人房方案 ${helperVariant === 'optionA' ? 'A' : 'B'}　·　日期 ${dateLabel}　·　單位：毫米 (mm)`, { size: 2.7, fill: DIM })
+    text(tx, 26, `日期 ${dateLabel}　·　單位：毫米 (mm)`, { size: 2.7, fill: DIM })
   );
   out.push(text(tx, 30.5, `比例 1:${SCALE}（以 A3 原尺寸列印）`, { size: 2.7, fill: DIM }));
 
@@ -582,7 +574,7 @@ export function buildFloorPlanSvg({ plan, lines, helperVariant, tvMillwork, date
   [
     '1. 尺寸取自 3D 模型（根據官方售樓說明書），不包括批盪及飾面；落單或訂造前必須以收樓後現場度尺為準。',
     '2. 房間尺寸由牆面量至牆面，面積按此計算，玄關分開列出，所以會與模型畫面上的分區面積不同。',
-    '3. 工人房以牆櫃外框計算。圖上未畫出廚櫃、廚房電器及潔具；玻璃趟門和趟門以打開位置表示。',
+    '3. 工人姐姐區為開放位置，沒有間牆，尺寸只作分區參考。虛線框為貼天花吊櫃。圖上未畫出廚櫃、嵌入式電器及潔具；趟門以打開位置表示。',
   ].forEach((note, i) => out.push(text(10, 280 + i * 4.2, note, { size: 2.6, fill: DIM })));
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${SHEET.width}mm" height="${SHEET.height}mm" viewBox="0 0 ${SHEET.width} ${SHEET.height}" font-family="${FONT}"><rect width="${SHEET.width}" height="${SHEET.height}" fill="#FFFFFF"/>${out.join('')}</svg>`;

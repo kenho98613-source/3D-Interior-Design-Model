@@ -11,14 +11,14 @@ import {
   type ProceduralBuilderFn,
 } from './proceduralBuilders';
 
-function makeWarmLedMat(intensity = 1.35): THREE.MeshStandardMaterial {
+export function makeWarmLedMat(intensity = 1.35): THREE.MeshStandardMaterial {
   return makeMat('#FFF3DB', 0.2, 0.0, {
     emissive: '#FFDFAC',
     emissiveIntensity: intensity,
   });
 }
 
-function makeReededGlassMat(): THREE.MeshPhysicalMaterial {
+export function makeReededGlassMat(): THREE.MeshPhysicalMaterial {
   return new THREE.MeshPhysicalMaterial({
     color: '#F5F0E8',
     roughness: 0.24,
@@ -214,13 +214,15 @@ function buildWardrobeGlass(item: FurnitureCatalogItem, colorHex: string): THREE
   const topZoneH = 0.56;
   const lowerH = bodyH - topZoneH - 0.01;
 
-  // Plinth + carcass shell
+  // Plinth + carcass shell, stopping behind the door frames so their faces do not coincide
+  const shellD = d - 0.022;
+  const shellZ = -0.011;
   addMesh(group, new THREE.BoxGeometry(w - 0.02, plinthH, d - 0.04), makeMat('#D5CCC0', 0.55), [0, plinthH * 0.5, -0.015]);
-  addMesh(group, new THREE.BoxGeometry(w, bodyH, 0.022), oakMat, [0, plinthH + bodyH * 0.5, -d * 0.5 + 0.011]);
-  addMesh(group, new THREE.BoxGeometry(0.024, bodyH, d), frameMat, [-w * 0.5 + 0.012, plinthH + bodyH * 0.5, 0]);
-  addMesh(group, new THREE.BoxGeometry(0.024, bodyH, d), frameMat, [w * 0.5 - 0.012, plinthH + bodyH * 0.5, 0]);
-  addMesh(group, new THREE.BoxGeometry(w, 0.024, d), frameMat, [0, h - 0.012, 0]);
-  addMesh(group, new THREE.BoxGeometry(w, 0.024, d), frameMat, [0, plinthH + 0.012, 0]);
+  addMesh(group, new THREE.BoxGeometry(w - 0.048, bodyH, 0.022), oakMat, [0, plinthH + bodyH * 0.5, -d * 0.5 + 0.011]);
+  addMesh(group, new THREE.BoxGeometry(0.024, bodyH, shellD), frameMat, [-w * 0.5 + 0.012, plinthH + bodyH * 0.5, shellZ]);
+  addMesh(group, new THREE.BoxGeometry(0.024, bodyH, shellD), frameMat, [w * 0.5 - 0.012, plinthH + bodyH * 0.5, shellZ]);
+  addMesh(group, new THREE.BoxGeometry(w - 0.048, 0.024, shellD), frameMat, [0, h - 0.012, shellZ]);
+  addMesh(group, new THREE.BoxGeometry(w - 0.048, 0.024, shellD), frameMat, [0, plinthH + 0.012, shellZ]);
 
   // Interior shelves, hanging rod, stylized hanging neutral garments, warm LEDs
   const shelfYs = [0.46, 0.86, plinthH + lowerH];
@@ -448,7 +450,7 @@ function buildWardrobeLCorner(item: FurnitureCatalogItem, colorHex: string): THR
 
   // End open pale-oak display corner shelves on return wing front (+Z end)
   const shelfX = returnX;
-  const shelfZ = d * 0.5 - 0.015;
+  const shelfZ = d * 0.5 - 0.011; // 4 mm proud of the wing end, so the faces do not flicker
   for (const sy of [0.65, 1.05, 1.45]) {
     addMesh(group, new THREE.BoxGeometry(wingD - 0.04, 0.024, 0.03), oakMat, [shelfX, sy, shelfZ]);
   }
@@ -890,7 +892,6 @@ function buildHelperLoftBed(item: FurnitureCatalogItem, colorHex: string): THREE
   const oakMat = makeOakMat('#DEC09A', 0.5);
   const sheetMat = makeFabricMat('#F8F4ED', 0.93);
   const duvetMat = makeFabricMat('#E8DFD3', 0.94);
-  const curtainMat = makeMat('#FAF5EE', 0.9, 0.0, { transparent: true, opacity: 0.52 });
   const ledMat = makeWarmLedMat(1.45);
 
   const deckY = 1.45;
@@ -898,15 +899,19 @@ function buildHelperLoftBed(item: FurnitureCatalogItem, colorHex: string): THREE
   const mattressY = deckY + deckThick;
   const railTopY = Math.min(h - 0.18, deckY + 0.48);
 
-  // 4 Sturdy corner posts keeping the entire lower 0..1.45m space wide open for movable pantry!
+  // 4 posts. The pair at the +Z end stands inward, so the entry cabinet can tuck under that end
   const postThick = 0.055;
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       addMesh(
         group,
-        new THREE.BoxGeometry(postThick, deckY + deckThick, postThick),
+        new THREE.BoxGeometry(postThick, deckY, postThick),
         creamMat,
-        [sx * (w * 0.5 - postThick * 0.5), (deckY + deckThick) * 0.5, sz * (d * 0.5 - postThick * 0.5)]
+        [
+          sx * (w * 0.5 - postThick * 0.5),
+          deckY * 0.5,
+          sz * (d * 0.5 - (sz > 0 ? 0.23 : postThick * 0.5)),
+        ]
       );
     }
   }
@@ -916,16 +921,20 @@ function buildHelperLoftBed(item: FurnitureCatalogItem, colorHex: string): THREE
 
   // Sculpted pale-oak curved guardrail with iconic pill cutout window along +X front face (matching image.png!)
   const railH = railTopY - mattressY;
-  const railLen = d * 0.58;
-  const railZ = d * 0.14;
+  const railLen = d * 0.64;
+  const railZ = d * 0.18;
   // Upper rail beam + lower sill + side cheeks framing the pill cutout opening
   const rx = w * 0.5 - 0.022;
   addMesh(group, new THREE.BoxGeometry(0.036, 0.07, railLen), oakMat, [rx, railTopY - 0.035, railZ]);
   addMesh(group, new THREE.BoxGeometry(0.036, 0.085, railLen), oakMat, [rx, mattressY + 0.042, railZ]);
   addMesh(group, new THREE.BoxGeometry(0.036, railH, 0.12), oakMat, [rx, mattressY + railH * 0.5, railZ - railLen * 0.5 + 0.06]);
   addMesh(group, new THREE.BoxGeometry(0.036, railH, 0.12), oakMat, [rx, mattressY + railH * 0.5, railZ + railLen * 0.5 - 0.06]);
-  // Subtle rounded end cap
-  addMesh(group, new THREE.BoxGeometry(w - 0.04, railH * 0.8, 0.032), oakMat, [0, mattressY + railH * 0.4, -d * 0.5 + 0.02]);
+  // Guards at both ends, so the bed is closed on every side but the ladder
+  for (const end of [-1, 1]) {
+    addMesh(group, new THREE.BoxGeometry(w - 0.04, railH, 0.032), oakMat, [0, mattressY + railH * 0.5, end * (d * 0.5 - 0.02)]);
+  }
+  // 3000K light under the deck, for the wardrobe and entry cabinet below
+  addMesh(group, new THREE.BoxGeometry(0.014, 0.008, d * 0.56), ledMat, [w * 0.5 - 0.05, deckY - 0.004, d * 0.1], [0, 0, 0], false, false);
 
   // Integrated white & oak climb ladder on front-left side (+X, -Z opening)
   const ladderZ = -d * 0.34;
@@ -947,8 +956,7 @@ function buildHelperLoftBed(item: FurnitureCatalogItem, colorHex: string): THREE
   addThrowPillow(group, w * 0.6, 0.11, 0.24, '#FAF6F0', [-0.02, mattressY + matH + 0.045, -d * 0.32], [-0.2, 0, 0]);
   addThrowPillow(group, 0.22, 0.12, 0.18, '#B8835A', [0.06, mattressY + matH + 0.05, -d * 0.18], [-0.24, 0.2, 0]);
 
-  // Draped sheer ivory corner privacy curtain + 3000K upper wall LED strip
-  addMesh(group, new THREE.CylinderGeometry(0.11, 0.16, h - deckY, 12, 1, true, 0, Math.PI), curtainMat, [w * 0.38, deckY + (h - deckY) * 0.5, d * 0.42]);
+  // 3000K upper wall LED strip
   addMesh(group, new THREE.BoxGeometry(0.014, 0.012, d - 0.16), ledMat, [-w * 0.46, h - 0.04, 0], [0, 0, 0], false, false);
 
   return group;
@@ -1128,7 +1136,7 @@ export const EXPANDED_PROCEDURAL_BUILDERS: Record<string, ProceduralBuilderFn> =
   chair_ergo: buildChairErgo,
   chair_ergo_cream: buildChairErgo,
 
-  // Movable Helper's Room Option A & B Modular Furniture (+ aliases)
+  // Movable helper's corner modular Furniture (+ aliases)
   helper_bed_storage: buildHelperBedStorage,
   helper_loft_bed: buildHelperLoftBed,
   helper_loft_bed_unit: buildHelperLoftBed,

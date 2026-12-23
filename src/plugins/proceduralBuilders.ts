@@ -1405,11 +1405,13 @@ function buildWardrobeReeded(item: FurnitureCatalogItem, colorHex: string): THRE
 
   // Right reeded-glass display wardrobe section
   const rx = halfW * 0.5;
-  // Carcass back, top, bottom, right wall
-  addMesh(group, new THREE.BoxGeometry(halfW, bodyH, 0.022), oakInterior, [rx, plinthH + bodyH * 0.5, -d * 0.5 + 0.011]);
-  addMesh(group, new THREE.BoxGeometry(halfW, 0.025, d), frameMat, [rx, h - 0.0125, 0]);
-  addMesh(group, new THREE.BoxGeometry(halfW, 0.025, d), frameMat, [rx, plinthH + 0.0125, 0]);
-  addMesh(group, new THREE.BoxGeometry(0.022, bodyH, d), frameMat, [w * 0.5 - 0.011, plinthH + bodyH * 0.5, 0]);
+  // Carcass back, top, bottom, right wall, stopping behind the door so faces do not coincide
+  const shellD = d - 0.022;
+  const shellZ = -0.011;
+  addMesh(group, new THREE.BoxGeometry(halfW - 0.022, bodyH, 0.022), oakInterior, [rx - 0.011, plinthH + bodyH * 0.5, -d * 0.5 + 0.011]);
+  addMesh(group, new THREE.BoxGeometry(halfW - 0.022, 0.025, shellD), frameMat, [rx - 0.011, h - 0.0125, shellZ]);
+  addMesh(group, new THREE.BoxGeometry(halfW - 0.022, 0.025, shellD), frameMat, [rx - 0.011, plinthH + 0.0125, shellZ]);
+  addMesh(group, new THREE.BoxGeometry(0.022, bodyH, shellD), frameMat, [w * 0.5 - 0.011, plinthH + bodyH * 0.5, shellZ]);
   // Interior shelves & brass hanging rod + warm LED
   addMesh(group, new THREE.BoxGeometry(halfW - 0.03, 0.02, d - 0.05), oakInterior, [rx, 0.65, -0.01]);
   addMesh(group, new THREE.BoxGeometry(halfW - 0.03, 0.02, d - 0.05), oakInterior, [rx, h - 0.42, -0.01]);
