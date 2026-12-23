@@ -2,16 +2,16 @@ import {
   DEFAULT_CATALOG_ITEMS,
   DEFAULT_PLUGINS,
   FRAMING_PLAN,
-  helperVariantOf,
   inferRoomFromPosition,
 } from '../store/useModelStore';
+import { ceilingHeightOver, dimensionsOf } from '../furniture/placement';
 import type {
   FurnitureCatalogItem,
   FurnitureCategory,
+  FurnitureDimensions,
   FurnitureInstance,
   FurnitureMaterialSwatch,
   FurniturePlugin,
-  HelperRoomVariant,
   LightingPreset,
   RoomId,
 } from '../types/model';
@@ -21,12 +21,11 @@ import type {
  * Files exported before versioning existed carry no `schemaVersion` and are read as version 0.
  * Bump this, and convert older data in `parseLayout`, whenever a stored field changes meaning.
  */
-export const LAYOUT_SCHEMA_VERSION = 1;
+export const LAYOUT_SCHEMA_VERSION = 2;
 
 /** Everything a user can change. Framing Plan (structural) data is never part of a layout. */
 export interface LayoutState {
   furniture: FurnitureInstance[];
-  helperVariant: HelperRoomVariant;
   lightingPreset: LightingPreset;
   /** Items the user added; the built-in catalog always comes from the code. */
   customItems: FurnitureCatalogItem[];
@@ -57,11 +56,17 @@ const CATEGORIES: ReadonlySet<string> = new Set(
     coffee_table: true,
     tv_console: true,
     desk_chair: true,
+    appliance: true,
   } satisfies Record<FurnitureCategory, true>)
 );
 const ROOM_IDS: ReadonlySet<string> = new Set(FRAMING_PLAN.rooms.map((r) => r.id));
 const BUILT_IN_ITEM_IDS: ReadonlySet<string> = new Set(DEFAULT_CATALOG_ITEMS.map((i) => i.id));
 const BUILT_IN_PLUGIN_IDS: ReadonlySet<string> = new Set(DEFAULT_PLUGINS.map((p) => p.id));
+
+/** Catalog items that no longer exist, and the closest one that replaces them. */
+const REPLACED_ITEM_IDS: Readonly<Record<string, string>> = {
+  'helper-bed-storage': 'bed-single-storage',
+};
 
 type Raw = Record<string, unknown>;
 
@@ -144,12 +149,25 @@ function parseCustomPlugin(raw: unknown): FurniturePlugin | null {
   };
 }
 
+function parseSize(raw: unknown): Partial<FurnitureDimensions> | undefined {
+  if (!isRecord(raw)) return undefined;
+  const size: { -readonly [axis in keyof FurnitureDimensions]?: number } = {};
+  for (const axis of ['width', 'depth', 'height'] as const) {
+    const value = raw[axis];
+    if (isFiniteNumber(value)) size[axis] = clamp(value, 0.05, 6);
+  }
+  return Object.keys(size).length > 0 ? size : undefined;
+}
+
 function parseInstance(
   raw: unknown,
   itemsById: ReadonlyMap<string, FurnitureCatalogItem>
 ): FurnitureInstance | null {
   if (!isRecord(raw) || !isId(raw.instanceId) || !isId(raw.catalogId)) return null;
-  const item = itemsById.get(raw.catalogId);
+  const catalogId = Object.prototype.hasOwnProperty.call(REPLACED_ITEM_IDS, raw.catalogId)
+    ? REPLACED_ITEM_IDS[raw.catalogId]
+    : raw.catalogId;
+  const item = itemsById.get(catalogId);
   if (!item || !Array.isArray(raw.position)) return null;
   const [rawX, rawY, rawZ] = raw.position as unknown[];
   if (!isFiniteNumber(rawX) || !isFiniteNumber(rawY) || !isFiniteNumber(rawZ)) return null;
@@ -158,21 +176,25 @@ function parseInstance(
   const { envelope, netCeilingHeightM } = FRAMING_PLAN;
   const x = clamp(rawX, envelope.minX, envelope.maxX);
   const y = clamp(rawY, 0, netCeilingHeightM);
-  const z = clamp(rawZ, envelope.hallMinZ, envelope.hallMaxZ);
+  const z = clamp(rawZ, envelope.minZ, envelope.maxZ);
 
-  return {
+  const size = parseSize(raw.size);
+  const inst: FurnitureInstance = {
     instanceId: raw.instanceId,
-    catalogId: raw.catalogId,
+    catalogId,
     roomId: isRoomId(raw.roomId) ? raw.roomId : inferRoomFromPosition(x, z),
     position: [x, y, z],
     rotationY: isFiniteNumber(raw.rotationY) ? raw.rotationY : 0,
     colorHex: hex(raw.colorHex, item.defaultColor),
     ...(isFiniteNumber(raw.scale) ? { scale: clamp(raw.scale, 0.1, 5) } : {}),
     ...(raw.locked === true ? { locked: true } : {}),
-    ...(raw.presetGroup === 'helper-optionA' || raw.presetGroup === 'helper-optionB'
-      ? { presetGroup: raw.presetGroup }
-      : {}),
+    ...(size ? { size } : {}),
   };
+  if (item.mount !== 'ceiling') return inst;
+  // The ceiling may have moved since the save (survey values), so hang the piece again
+  const { width, depth, height } = dimensionsOf(item, inst);
+  const top = ceilingHeightOver(x, z, width, depth, inst.rotationY);
+  return { ...inst, position: [x, top - height, z] };
 }
 
 function uniqueBy<T>(values: T[], key: (value: T) => string): T[] {
@@ -226,10 +248,6 @@ export function parseLayout(raw: unknown): ParseResult {
     ok: true,
     layout: {
       furniture,
-      helperVariant: helperVariantOf(
-        furniture,
-        raw.helperVariant === 'optionB' ? 'optionB' : 'optionA'
-      ),
       lightingPreset:
         raw.lightingPreset === 'warm-evening' || raw.lightingPreset === 'morning'
           ? raw.lightingPreset
@@ -241,18 +259,19 @@ export function parseLayout(raw: unknown): ParseResult {
   };
 }
 
-/** Plain JSON-ready form of a layout. */
-export function serializeLayout(state: {
+/** The parts of the app state that make up a layout. */
+export interface LayoutSource {
   furniture: FurnitureInstance[];
-  helperVariant: HelperRoomVariant;
   lightingPreset: LightingPreset;
   catalogItems: FurnitureCatalogItem[];
   plugins: FurniturePlugin[];
-}) {
+}
+
+/** Plain JSON-ready form of a layout. */
+export function serializeLayout(state: LayoutSource) {
   return {
     schemaVersion: LAYOUT_SCHEMA_VERSION,
     unitCode: FRAMING_PLAN.unitCode,
-    helperVariant: state.helperVariant,
     lightingPreset: state.lightingPreset,
     furniture: state.furniture,
     customItems: state.catalogItems

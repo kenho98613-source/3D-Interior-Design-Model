@@ -7,6 +7,7 @@ import type {
   RoomId,
 } from '../types/model';
 import { BUILTIN_PROCEDURAL_BUILDERS } from './proceduralBuilders';
+import { BUILT_IN_ITEM_BUILDERS } from './builtInItemBuilders';
 import { EXPANDED_PROCEDURAL_BUILDERS } from './expandedBuilders';
 
 /**
@@ -32,12 +33,13 @@ export const CATEGORY_DEFAULT_GENERATOR: Record<FurnitureCategory, string> = {
   chair: 'chair_ergo',
   dining: 'dining_foldable',
   rug: 'rug_rect',
-  helper: 'helper_bed_storage',
+  helper: 'helper_loft_bed',
   lighting: 'lamp_floor_pleated',
   decor: 'plant_olive',
   coffee_table: 'table_pedestal',
   tv_console: 'tv_floating_rounded',
   desk_chair: 'desk_oak',
+  appliance: 'fridge_slim',
 };
 
 // Register all built-in Cream Atelier, Nordic Oak & Wave 2 Expanded procedural builders
@@ -45,6 +47,9 @@ for (const [key, builder] of Object.entries(BUILTIN_PROCEDURAL_BUILDERS)) {
   builderRegistry.set(key, builder);
 }
 for (const [key, builder] of Object.entries(EXPANDED_PROCEDURAL_BUILDERS)) {
+  builderRegistry.set(key, builder);
+}
+for (const [key, builder] of Object.entries(BUILT_IN_ITEM_BUILDERS)) {
   builderRegistry.set(key, builder);
 }
 if (BUILTIN_PROCEDURAL_BUILDERS.wardrobe_flush) {

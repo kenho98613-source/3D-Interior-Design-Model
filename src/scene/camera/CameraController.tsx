@@ -143,7 +143,6 @@ export const CameraController: React.FC = () => {
   const cameraMode = useModelStore((s) => s.cameraMode);
   const isDraggingFurniture = useModelStore((s) => s.isDraggingFurniture);
   const teleportRequest = useModelStore((s) => s.teleportRequest);
-  const helperVariant = useModelStore((s) => s.helperVariant);
   const lockOrbitOrigin = useModelStore((s) => s.lockOrbitOrigin);
 
   // Mode & transition tracking refs (zero React re-renders per frame)
@@ -485,8 +484,6 @@ export const CameraController: React.FC = () => {
   /** Handle an explicit TeleportRequest (room strip click, mini-map click, or programmatic focus) */
   const executeTeleportRequest = useCallback(
     (req: TeleportRequest, activeMode: CameraMode, fromMode: CameraMode) => {
-      const variant = useModelStore.getState().helperVariant;
-
       if (fromMode !== activeMode) {
         snapshotOutgoingMode(fromMode);
         if (fromMode === 'fp' && activeMode !== 'fp') {
@@ -497,7 +494,7 @@ export const CameraController: React.FC = () => {
       // --- FIRST-PERSON TELEPORT ---
       if (activeMode === 'fp') {
         if (req.position) {
-          const safe = resolveSafeFpPoint(req.position[0], req.position[2], variant);
+          const safe = resolveSafeFpPoint(req.position[0], req.position[2]);
           let targetYaw: number | null =
             req.yaw !== undefined ? normalizeAngle(req.yaw) : null;
           let targetPitch: number | null =
@@ -517,10 +514,10 @@ export const CameraController: React.FC = () => {
             if (fromMode === 'fp' && Math.hypot(dx, dz) > 0.35) {
               targetYaw = yawPitchFromDirection(dx, 0, dz).yaw;
             } else if (req.roomId) {
-              targetYaw = resolveSafeFpSpawn(req.roomId, variant).yaw;
+              targetYaw = resolveSafeFpSpawn(req.roomId).yaw;
             } else {
               const inferred = inferRoomFromPosition(safe.x, safe.z);
-              targetYaw = resolveSafeFpSpawn(inferred, variant).yaw;
+              targetYaw = resolveSafeFpSpawn(inferred).yaw;
             }
           }
 
@@ -536,7 +533,7 @@ export const CameraController: React.FC = () => {
         }
 
         const targetRoomId = req.roomId ?? useModelStore.getState().activeRoom;
-        const spawn = resolveSafeFpSpawn(targetRoomId, variant);
+        const spawn = resolveSafeFpSpawn(targetRoomId);
         startFpEntryOrGlide(
           spawn.x,
           spawn.z,
@@ -712,7 +709,7 @@ export const CameraController: React.FC = () => {
         const state = useModelStore.getState();
         const saved = lastFpPoseRef.current;
         if (saved && saved.roomId === state.activeRoom) {
-          const safe = resolveSafeFpPoint(saved.x, saved.z, state.helperVariant);
+          const safe = resolveSafeFpPoint(saved.x, saved.z);
           startFpEntryOrGlide(
             safe.x,
             safe.z,
@@ -722,7 +719,7 @@ export const CameraController: React.FC = () => {
             MODE_TRANSITION_LAMBDA
           );
         } else {
-          const spawn = resolveSafeFpSpawn(state.activeRoom, state.helperVariant);
+          const spawn = resolveSafeFpSpawn(state.activeRoom);
           startFpEntryOrGlide(
             spawn.x,
             spawn.z,
@@ -783,28 +780,6 @@ export const CameraController: React.FC = () => {
       }
     }
   }, [applyOrbitLimitsForMode, camera, lockOrbitOrigin, startOrbitTransition]);
-
-  /**
-   * If the user toggles Helper's Room Option A <-> Option B while standing inside
-   * the Helper's Room in FP mode, smoothly step them just outside so they never clip
-   * inside Option B's lower pantry cabinet.
-   */
-  useEffect(() => {
-    if (useModelStore.getState().cameraMode !== 'fp') return;
-    const curX = camera.position.x;
-    const curZ = camera.position.z;
-    const safe = resolveSafeFpPoint(curX, curZ, helperVariant);
-    if (Math.hypot(safe.x - curX, safe.z - curZ) > 0.03) {
-      startFpEntryOrGlide(
-        safe.x,
-        safe.z,
-        helperVariant === 'optionB' ? -Math.PI / 2 : null,
-        helperVariant === 'optionB' ? -0.05 : null,
-        'fp',
-        10
-      );
-    }
-  }, [camera, helperVariant, startFpEntryOrGlide]);
 
   /** Keyboard listeners for WASD / Arrows + Q/E in First-Person mode */
   useEffect(() => {
@@ -956,7 +931,7 @@ export const CameraController: React.FC = () => {
         );
       } else if (mode === 'fp') {
         fpTargetFovRef.current = CAMERA_FOV.fp;
-        const spawn = resolveSafeFpSpawn(state.activeRoom, state.helperVariant);
+        const spawn = resolveSafeFpSpawn(state.activeRoom);
         startFpEntryOrGlide(
           spawn.x,
           spawn.z,
@@ -1093,7 +1068,7 @@ export const CameraController: React.FC = () => {
 
     const handleDoubleClick = (e: MouseEvent) => {
       const state = useModelStore.getState();
-      if (state.cameraMode !== 'fp' || state.isDraggingFurniture) return;
+      if (state.cameraMode !== 'fp' || state.isDraggingFurniture || state.measureMode) return;
 
       const rect = dom.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
@@ -1127,7 +1102,7 @@ export const CameraController: React.FC = () => {
         return;
       }
 
-      const safe = resolveSafeFpPoint(hit.x, hit.z, state.helperVariant);
+      const safe = resolveSafeFpPoint(hit.x, hit.z);
       const travelDx = safe.x - camera.position.x;
       const travelDz = safe.z - camera.position.z;
       const nextYaw =
@@ -1389,7 +1364,6 @@ export const CameraController: React.FC = () => {
             camera.position.z,
             vel.x * dt,
             vel.z * dt,
-            useModelStore.getState().helperVariant,
             FP_PLAYER_RADIUS
           );
           camera.position.x = moved.x;

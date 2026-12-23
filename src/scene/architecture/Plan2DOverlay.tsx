@@ -72,7 +72,6 @@ const DimensionLine: React.FC<{
 export const Plan2DOverlay: React.FC = () => {
   const cameraMode = useModelStore((s) => s.cameraMode);
   const showLockOverlay = useModelStore((s) => s.showLockOverlay);
-  const helperVariant = useModelStore((s) => s.helperVariant);
 
   const is2D = cameraMode === '2d';
   const showDoorSymbols = is2D || showLockOverlay;
@@ -227,12 +226,7 @@ export const Plan2DOverlay: React.FC = () => {
           {FRAMING_PLAN.rooms.map((room) => {
             const cx = (room.bounds.minX + room.bounds.maxX) * 0.5;
             const cz = (room.bounds.minZ + room.bounds.maxZ) * 0.5;
-            const subLabel =
-              room.id === 'helper'
-                ? helperVariant === 'optionA'
-                  ? '方案 A 可移動模組'
-                  : '方案 B 可移動閣樓'
-                : room.nameEn;
+            const subLabel = room.id === 'helper' ? '閣樓床及床下櫃，全部可移動' : room.nameEn;
 
             return (
               <Html key={room.id} position={[cx, 2.65, cz]} center zIndexRange={[8, 0]}>

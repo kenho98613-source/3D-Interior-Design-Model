@@ -14,7 +14,6 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
-  Undo2,
   X,
 } from 'lucide-react';
 import {
@@ -22,8 +21,12 @@ import {
   TV_WALL_MILLWORK,
   useModelStore,
 } from '../store/useModelStore';
+import { sizedItem } from '../furniture/placement';
 import type { FurnitureCategory, RoomId } from '../types/model';
 import { FurnitureThumbnailSvg } from './FurnitureThumbnailSvg';
+import { SizeControls } from './SizeControls';
+import { answerMm } from '../scene/measure/format';
+import { MeasurePanel } from './MeasurePanel';
 import { SurveyStatusCard } from './SurveyStatusCard';
 
 const CATEGORY_LABEL_ZH: Record<FurnitureCategory, string> = {
@@ -37,19 +40,20 @@ const CATEGORY_LABEL_ZH: Record<FurnitureCategory, string> = {
   vanity: '無腳梳妝台',
   chair: '座椅／梳妝凳',
   dining: '餐枱',
-  helper: '工人房模組',
+  helper: '玄關／工人區',
   lighting: '燈飾',
   decor: '裝飾／綠植',
   coffee_table: '茶几',
   tv_console: '電視櫃',
   desk_chair: '書枱／床頭几',
+  appliance: '雪櫃／電器',
 };
 
 const ROOM_LABEL_ZH: Record<RoomId, string> = {
   living: '中央客飯廳',
   master: '主人房',
   single: '單人房',
-  helper: '工人姐姐房',
+  helper: '工人姐姐區',
   kitchen: '梗廚 (VBK)',
   bath: '浴室 (VBK)',
 };
@@ -60,21 +64,6 @@ function formatMm(meters: number): string {
 
 function formatMmInt(mm: number): string {
   return Math.round(mm).toLocaleString('en-US');
-}
-
-/** Convert millimeters to Hong Kong imperial feet & inches (e.g. `5呎 5.4吋`) */
-function formatHkFeetInches(mm: number): string {
-  const totalInches = mm / 25.4;
-  let feet = Math.floor(totalInches / 12);
-  let inches = Number((totalInches - feet * 12).toFixed(1));
-  if (inches >= 12) {
-    feet += 1;
-    inches = 0;
-  }
-  if (feet === 0) {
-    return `${inches.toFixed(1)}吋`;
-  }
-  return `${feet}呎 ${inches.toFixed(1)}吋`;
 }
 
 function normalizeDeg(rad: number): number {
@@ -92,6 +81,7 @@ const SWAP_GROUPS: readonly (readonly FurnitureCategory[])[] = [
   ['tv_console', 'tv'],
   ['rug'],
   ['helper'],
+  ['appliance'],
   ['lighting', 'decor'],
 ];
 
@@ -128,14 +118,8 @@ export const ItemInspectorDock: React.FC = () => {
 
   const measureMode = useModelStore((s) => s.measureMode);
   const setMeasureMode = useModelStore((s) => s.setMeasureMode);
-  const measureVerticalEnabled = useModelStore((s) => s.measureVerticalEnabled);
-  const setMeasureVerticalEnabled = useModelStore((s) => s.setMeasureVerticalEnabled);
   const measurements = useModelStore((s) => s.measurements);
   const pendingMeasureStart = useModelStore((s) => s.pendingMeasureStart);
-  const setPendingMeasureStart = useModelStore((s) => s.setPendingMeasureStart);
-  const removeMeasurement = useModelStore((s) => s.removeMeasurement);
-  const undoMeasurement = useModelStore((s) => s.undoMeasurement);
-  const clearMeasurements = useModelStore((s) => s.clearMeasurements);
 
   const [dockTab, setDockTab] = useState<DockTab>('item');
   const [mobileExpanded, setMobileExpanded] = useState<boolean>(false);
@@ -199,202 +183,14 @@ export const ItemInspectorDock: React.FC = () => {
   // Shared Panel Content Renderer (used inside both Desktop Sidebar & Mobile Sheet)
   // =========================================================================
   const renderPanelBody = () => {
-    if (dockTab === 'measure') {
-      return (
-        <div className="space-y-3">
-          {/* Measure Mode Toggle CTA */}
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E6DDD1] bg-white/90 p-2.5">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    measureMode ? 'animate-pulse bg-[#B86B35]' : 'bg-cream-sand'
-                  }`}
-                />
-                <span className="text-xs font-semibold text-cream-espresso">
-                  {measureMode ? '度尺模式進行中' : '度尺工具已就緒'}
-                </span>
-              </div>
-              <p className="mt-0.5 text-[10.5px] text-cream-taupe">
-                點擊空間內兩點即時量度距離
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setMeasureMode(!measureMode)}
-              style={{ touchAction: 'manipulation' }}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
-                measureMode
-                  ? 'bg-[#B86B35] text-white shadow-sm hover:bg-[#9E5929]'
-                  : 'bg-cream-espresso text-white hover:bg-[#3F352E]'
-              }`}
-            >
-              {measureMode ? '結束度尺' : '開始度尺'}
-            </button>
-          </div>
-
-          {/* Horizontal vs 3D Spatial Vertical Toggle */}
-          <div
-            role="group"
-            aria-label="度尺維度切換"
-            className="grid grid-cols-2 gap-1 rounded-xl bg-[#EAE2D6]/75 p-1"
-          >
-            <button
-              type="button"
-              onClick={() => setMeasureVerticalEnabled(false)}
-              style={{ touchAction: 'manipulation' }}
-              className={`rounded-lg px-2 py-1.5 text-[11px] font-medium transition ${
-                !measureVerticalEnabled
-                  ? 'bg-white text-cream-espresso shadow-sm'
-                  : 'text-cream-taupe hover:text-cream-espresso'
-              }`}
-            >
-              平面水平度尺
-            </button>
-            <button
-              type="button"
-              onClick={() => setMeasureVerticalEnabled(true)}
-              style={{ touchAction: 'manipulation' }}
-              className={`rounded-lg px-2 py-1.5 text-[11px] font-medium transition ${
-                measureVerticalEnabled
-                  ? 'bg-white text-cream-espresso shadow-sm'
-                  : 'text-cream-taupe hover:text-cream-espresso'
-              }`}
-            >
-              3D 空間 (含高度)
-            </button>
-          </div>
-
-          {/* Active Pending Point Banner */}
-          {measureMode && (
-            <div
-              className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px] ${
-                pendingMeasureStart
-                  ? 'border-amber-400/80 bg-[#FFF5E4] text-amber-950'
-                  : 'border-[#E6DDD1] bg-[#F5EFE6]/80 text-cream-taupe'
-              }`}
-            >
-              {pendingMeasureStart ? (
-                <>
-                  <div className="min-w-0">
-                    <span className="font-semibold text-[#9E5220]">
-                      已選起點 — 請點選終點
-                    </span>
-                    <div className="mt-0.5 font-mono text-[10px] tabular-nums text-amber-900/80">
-                      X:{formatMm(pendingMeasureStart[0])} · Z:
-                      {formatMm(pendingMeasureStart[2])}
-                      {measureVerticalEnabled
-                        ? ` · Y:${formatMm(pendingMeasureStart[1])}`
-                        : ''}{' '}
-                      mm
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPendingMeasureStart(null)}
-                    style={{ touchAction: 'manipulation' }}
-                    className="shrink-0 rounded-lg border border-amber-400/70 bg-white/85 px-2 py-1 text-[10px] font-medium text-amber-900 hover:bg-white"
-                  >
-                    重選
-                  </button>
-                </>
-              ) : (
-                <span>點擊 3D / 2D 畫面任意一點設為起點（可照常旋轉及縮放）</span>
-              )}
-            </div>
-          )}
-
-          {/* Saved Measurements List */}
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-cream-espresso">
-                已記錄量度線 ({measurements.length})
-              </span>
-              {(measurements.length > 0 || pendingMeasureStart) && (
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={undoMeasurement}
-                    style={{ touchAction: 'manipulation' }}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#E6DDD1] bg-white/85 px-2 py-0.5 text-[10px] font-medium text-cream-espresso hover:bg-white"
-                  >
-                    <Undo2 className="h-3 w-3 text-cream-caramel" />
-                    復原
-                  </button>
-                  {measurements.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={clearMeasurements}
-                      style={{ touchAction: 'manipulation' }}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#E6DDD1] bg-white/85 px-2 py-0.5 text-[10px] font-medium text-cream-terracotta hover:bg-amber-50"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                      清除
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {measurements.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#DDD2C2] bg-white/55 px-3 py-4 text-center text-[11px] text-cream-taupe">
-                尚未記錄尺寸線。開啟度尺後點擊兩點，即可量度通道淨闊、牆櫃或傢私間距。
-              </div>
-            ) : (
-              <div className="space-y-1.5">
-                {measurements.map((m, idx) => {
-                  const primaryMm =
-                    m.verticalMm > 15 ? m.distanceMm : m.horizontalMm;
-                  return (
-                    <div
-                      key={m.id}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-[#E6DDD1] bg-white/90 px-3 py-2"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="rounded bg-[#F4EAD8] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#9E5220]">
-                            #{idx + 1}
-                          </span>
-                          <span className="font-mono text-xs font-bold tabular-nums text-cream-espresso">
-                            {formatMmInt(primaryMm)} mm
-                          </span>
-                          <span className="text-[10.5px] font-medium text-cream-caramel">
-                            {formatHkFeetInches(primaryMm)}
-                          </span>
-                        </div>
-                        {m.verticalMm > 15 && (
-                          <p className="mt-0.5 font-mono text-[10px] tabular-nums text-cream-taupe">
-                            水平 {formatMmInt(m.horizontalMm)} mm · Δ高{' '}
-                            {formatMmInt(m.verticalMm)} mm (
-                            {formatHkFeetInches(m.verticalMm)})
-                          </p>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => removeMeasurement(m.id)}
-                        style={{ touchAction: 'manipulation' }}
-                        className="shrink-0 rounded-lg p-1.5 text-cream-taupe transition hover:bg-amber-50 hover:text-cream-terracotta"
-                        aria-label={`刪除量度線 #${idx + 1}`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      );
-    }
+    if (dockTab === 'measure') return <MeasurePanel />;
 
     // -----------------------------------------------------------------------
     // ITEM INSPECTOR TAB
     // -----------------------------------------------------------------------
     if (selectedInstance && selectedCatalog) {
       const rotDeg = normalizeDeg(selectedInstance.rotationY);
-      const dims = selectedCatalog.dimensions;
+      const dims = sizedItem(selectedCatalog, selectedInstance).dimensions;
 
       return (
         <div className="space-y-3">
@@ -405,6 +201,7 @@ export const ItemInspectorDock: React.FC = () => {
                 category={selectedCatalog.category}
                 generatorKey={selectedCatalog.generatorKey}
                 colorHex={selectedInstance.colorHex}
+                widthM={dims.width}
                 sourceType={selectedCatalog.sourceType}
                 className="h-12 w-14"
               />
@@ -427,6 +224,8 @@ export const ItemInspectorDock: React.FC = () => {
               </p>
             </div>
           </div>
+
+          <SizeControls instance={selectedInstance} item={selectedCatalog} />
 
           {/* Non-Blocking Hint */}
           <div className="flex items-center gap-1.5 rounded-lg bg-[#F4EFE6] px-2.5 py-1.5 text-[10.5px] text-cream-taupe">
@@ -562,6 +361,7 @@ export const ItemInspectorDock: React.FC = () => {
                         category={cand.category}
                         generatorKey={cand.generatorKey}
                         colorHex={cand.defaultColor}
+                        widthM={cand.dimensions.width}
                         sourceType={cand.sourceType}
                         className="h-9 w-16 transition-transform group-hover:scale-105"
                       />
@@ -862,17 +662,21 @@ export const ItemInspectorDock: React.FC = () => {
                   {pendingMeasureStart
                     ? '請點選終點'
                     : latestMeasurement
-                      ? `最新 ${formatMmInt(latestMeasurement.distanceMm)} mm`
+                      ? `最新 ${formatMmInt(answerMm(latestMeasurement))} mm`
                       : '點擊兩點量度'}
                 </span>
-              ) : selectedCatalog ? (
+              ) : selectedCatalog && selectedInstance ? (
                 <span>
                   <span className="font-semibold text-cream-espresso">
                     {selectedCatalog.nameZh}
                   </span>
                   <span className="ml-1.5 font-mono text-[10.5px] text-cream-taupe">
-                    {formatMm(selectedCatalog.dimensions.width)}×
-                    {formatMm(selectedCatalog.dimensions.depth)} mm
+                    {(['width', 'depth', 'height'] as const)
+                      .map((axis) =>
+                        formatMm(sizedItem(selectedCatalog, selectedInstance).dimensions[axis])
+                      )
+                      .join('×')}{' '}
+                    mm
                   </span>
                 </span>
               ) : latestMeasurement ? (

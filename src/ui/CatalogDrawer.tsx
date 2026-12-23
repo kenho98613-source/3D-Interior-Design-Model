@@ -28,6 +28,7 @@ type CatalogFilterId =
   | 'vanity_pc'
   | 'bed'
   | 'living_tables'
+  | 'appliance'
   | 'helper'
   | 'lighting_decor';
 
@@ -38,7 +39,8 @@ const CATALOG_FILTERS: { id: CatalogFilterId; label: string }[] = [
   { id: 'vanity_pc', label: '梳妝/電腦台' },
   { id: 'bed', label: '床具' },
   { id: 'living_tables', label: '客廳/茶几' },
-  { id: 'helper', label: '工人房模組' },
+  { id: 'appliance', label: '雪櫃' },
+  { id: 'helper', label: '玄關/工人區' },
   { id: 'lighting_decor', label: '燈飾裝飾' },
 ];
 
@@ -52,7 +54,8 @@ const CATEGORY_OPTIONS: { value: FurnitureCategory; label: string; defaultGenKey
   { value: 'coffee_table', label: '茶几', defaultGenKey: 'table_pedestal' },
   { value: 'tv_console', label: '電視櫃', defaultGenKey: 'tv_floating_rounded' },
   { value: 'dining', label: '餐枱', defaultGenKey: 'dining_foldable' },
-  { value: 'helper', label: '工人房模組', defaultGenKey: 'helper_bed_storage' },
+  { value: 'appliance', label: '雪櫃／電器', defaultGenKey: 'fridge_slim' },
+  { value: 'helper', label: '玄關／工人區', defaultGenKey: 'helper_loft_bed' },
   { value: 'rug', label: '地毯', defaultGenKey: 'rug_rect' },
   { value: 'lighting', label: '燈飾', defaultGenKey: 'lamp_floor_pleated' },
   { value: 'decor', label: '裝飾／綠植', defaultGenKey: 'plant_olive' },
@@ -80,6 +83,7 @@ const SWAP_GROUPS: readonly (readonly FurnitureCategory[])[] = [
   ['tv_console', 'tv'],
   ['rug'],
   ['helper'],
+  ['appliance'],
   ['lighting', 'decor'],
 ];
 
@@ -109,7 +113,6 @@ export const CatalogDrawer: React.FC = () => {
   const catalogItems = useModelStore((s) => s.catalogItems);
   const furniture = useModelStore((s) => s.furniture);
   const selectedFurnitureId = useModelStore((s) => s.selectedFurnitureId);
-  const helperVariant = useModelStore((s) => s.helperVariant);
 
   const selectFurniture = useModelStore((s) => s.selectFurniture);
   const addFurnitureFromCatalog = useModelStore((s) => s.addFurnitureFromCatalog);
@@ -118,7 +121,6 @@ export const CatalogDrawer: React.FC = () => {
   const togglePluginEnabled = useModelStore((s) => s.togglePluginEnabled);
   const importCustomGlbPlugin = useModelStore((s) => s.importCustomGlbPlugin);
   const registerPlugin = useModelStore((s) => s.registerPlugin);
-  const setHelperVariant = useModelStore((s) => s.setHelperVariant);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<CatalogFilterId>('all');
@@ -203,6 +205,8 @@ export const CatalogDrawer: React.FC = () => {
           item.category === 'dining' ||
           item.category === 'rug';
         if (!isLivingTable) return false;
+      } else if (filter === 'appliance') {
+        if (item.category !== 'appliance') return false;
       } else if (filter === 'helper') {
         if (item.category !== 'helper' && item.roomHint !== 'helper') {
           return false;
@@ -499,47 +503,21 @@ export const CatalogDrawer: React.FC = () => {
               </div>
             )}
 
-            {/* Helper Room Built-in Toggle Quick Card when filtering 工人房 */}
+            {/* Loft bed facts when filtering 工人姐姐區 */}
             {filter === 'helper' && (
               <div className="rounded-xl border border-cream-oak/60 bg-[#F4EFE8]/90 p-3">
                 <div className="mb-1.5 flex items-center justify-between">
                   <span className="text-[11px] font-semibold text-cream-espresso">
-                    訂造牆櫃工人姐姐房方案
+                    {FRAMING_PLAN.helperRoom.loft.titleZh}
                   </span>
                   <span className="rounded-full bg-cream-oak/35 px-2 py-0.5 text-[10px] font-medium text-cream-terracotta">
                     2,177 mm 實牆
                   </span>
                 </div>
-                <p className="mb-2 text-[10.5px] leading-relaxed text-cream-taupe">
-                  {helperVariant === 'optionA'
-                    ? FRAMING_PLAN.helperRoom.optionA.subtitleZh
-                    : FRAMING_PLAN.helperRoom.optionB.subtitleZh}
+                <p className="text-[10.5px] leading-relaxed text-cream-taupe">
+                  {FRAMING_PLAN.helperRoom.loft.subtitleZh}
                 </p>
-                <LoftHeadroomNotice alertOnly className="mb-2" />
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setHelperVariant('optionA')}
-                    className={`rounded-lg px-2 py-1.5 text-[11px] font-medium transition ${
-                      helperVariant === 'optionA'
-                        ? 'bg-cream-espresso text-white shadow-sm'
-                        : 'border border-[#E6DDD1] bg-white/80 text-cream-espresso hover:bg-white'
-                    }`}
-                  >
-                    方案 A 平地步入
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHelperVariant('optionB')}
-                    className={`rounded-lg px-2 py-1.5 text-[11px] font-medium transition ${
-                      helperVariant === 'optionB'
-                        ? 'bg-cream-espresso text-white shadow-sm'
-                        : 'border border-[#E6DDD1] bg-white/80 text-cream-espresso hover:bg-white'
-                    }`}
-                  >
-                    方案 B 參考閣樓
-                  </button>
-                </div>
+                <LoftHeadroomNotice alertOnly className="mt-2" />
               </div>
             )}
 
@@ -581,6 +559,7 @@ export const CatalogDrawer: React.FC = () => {
                             category={item.category}
                             generatorKey={item.generatorKey}
                             colorHex={previewColor}
+                            widthM={item.dimensions.width}
                             sourceType={item.sourceType}
                             className="h-14 w-24 transition-transform duration-200 group-hover:scale-105"
                           />

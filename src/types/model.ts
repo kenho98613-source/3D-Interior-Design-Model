@@ -2,8 +2,6 @@ export type CameraMode = '3d' | '2d' | 'fp';
 
 export type RoomId = 'living' | 'master' | 'single' | 'helper' | 'kitchen' | 'bath';
 
-export type HelperRoomVariant = 'optionA' | 'optionB';
-
 export type LightingPreset = 'daylight' | 'warm-evening' | 'morning';
 
 export type Vec2Tuple = [number, number];
@@ -63,8 +61,7 @@ export interface DoorOpening {
     | 'kitchen_fire_door'
     | 'bathroom_door'
     | 'sliding_door'
-    | 'glass_folding_door'
-    | 'helper_door';
+    | 'glass_folding_door';
   readonly swingDirection:
     | 'inward_up'
     | 'inward_left'
@@ -91,10 +88,7 @@ export interface CollisionBox {
     | 'structural_wall'
     | 'vbk_wall'
     | 'interior_partition'
-    | 'door_swing_clearance'
-    | 'helper_cabinet';
-  /** If set, this collider is only active for the specified helper room variant */
-  readonly variantOnly?: HelperRoomVariant;
+    | 'door_swing_clearance';
 }
 
 export interface RoomZone {
@@ -130,23 +124,11 @@ export interface HelperRoomSpec {
     readonly maxZ: number;
   };
   readonly corridorWallClearLengthM: number;
-  readonly optionA: {
+  readonly loft: {
     readonly titleZh: string;
     readonly subtitleZh: string;
-    readonly bedHeightM: number;
-    readonly standingHeadroomM: number;
-    readonly transomHeightM: number;
-    readonly doorwayZ: Vec2Tuple;
-    readonly coffeeNicheZ: Vec2Tuple;
-  };
-  readonly optionB: {
-    readonly titleZh: string;
-    readonly subtitleZh: string;
-    readonly lowerPantryHeightM: number;
+    readonly underDeckHeightM: number;
     readonly deckThicknessM: number;
-    readonly upperLoftHeadroomM: number;
-    readonly ladderCenterZ: number;
-    readonly coffeeNicheZ: Vec2Tuple;
   };
 }
 
@@ -251,7 +233,8 @@ export type FurnitureCategory =
   | 'decor'
   | 'coffee_table'
   | 'tv_console'
-  | 'desk_chair';
+  | 'desk_chair'
+  | 'appliance';
 
 export interface FurnitureMaterialSwatch {
   readonly id: string;
@@ -261,6 +244,24 @@ export interface FurnitureMaterialSwatch {
   readonly metalness?: number;
 }
 
+export interface FurnitureDimensions {
+  readonly width: number;
+  readonly depth: number;
+  readonly height: number;
+}
+
+/**
+ * How a piece is fixed vertically:
+ * - `ceiling`: hangs from the ceiling with nothing below it; its top always touches the ceiling
+ * - `floor-to-ceiling`: stands on the floor; its height always follows the ceiling
+ */
+export type FurnitureMount = 'ceiling' | 'floor-to-ceiling';
+
+/** [min, max] in metres for each size the user may change; a missing axis is fixed. */
+export type SizeLimits = {
+  readonly [axis in keyof FurnitureDimensions]?: readonly [number, number];
+};
+
 export interface FurnitureCatalogItem {
   readonly id: string;
   readonly pluginId: string;
@@ -268,11 +269,9 @@ export interface FurnitureCatalogItem {
   readonly nameEn: string;
   readonly category: FurnitureCategory;
   readonly roomHint: RoomId;
-  readonly dimensions: {
-    readonly width: number;
-    readonly depth: number;
-    readonly height: number;
-  };
+  readonly dimensions: FurnitureDimensions;
+  readonly mount?: FurnitureMount;
+  readonly sizeLimits?: SizeLimits;
   readonly defaultColor: string;
   readonly swatches: readonly FurnitureMaterialSwatch[];
   readonly estimatedPriceHKD: readonly [number, number];
@@ -303,9 +302,10 @@ export interface FurnitureInstance {
   readonly position: Vec3Tuple;
   readonly rotationY: number;
   readonly colorHex: string;
+  /** Sizes the user changed, in metres; the rest come from the catalog item */
+  readonly size?: Partial<FurnitureDimensions>;
   readonly scale?: number;
   readonly locked?: boolean;
-  readonly presetGroup?: 'helper-optionA' | 'helper-optionB';
 }
 
 export interface TeleportRequest {
@@ -342,6 +342,7 @@ export interface MeasurementItem {
   readonly distanceMm: number;
   readonly horizontalMm: number;
   readonly verticalMm: number;
-  readonly label?: string;
+  /** Measured on plan: the horizontal distance is the answer, whatever height was clicked */
+  readonly planar: boolean;
 }
 

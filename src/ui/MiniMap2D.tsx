@@ -6,6 +6,7 @@ import {
   inferRoomFromPosition,
   useModelStore,
 } from '../store/useModelStore';
+import { sizedItem } from '../furniture/placement';
 import type { RoomId } from '../types/model';
 
 const VIEWBOX_MIN_X = -0.84;
@@ -17,7 +18,7 @@ const ROOM_SHORT_LABEL: Record<RoomId, string> = {
   living: '客廳',
   master: '主人房',
   single: '單人房',
-  helper: '工人房',
+  helper: '工人區',
   kitchen: '廚',
   bath: '浴',
 };
@@ -31,7 +32,7 @@ interface RipplePoint {
 /**
  * Interactive 2D Framing Plan Mini-Map (Style 3 Spatial Glass)
  * - Renders exact Flat 304 locked walls, VBK wet zones, W1-W5 windows (W3 highlight),
- *   Main Door swing arc, dynamic Helper Room Option A/B footprint, and live furniture.
+ *   Main Door swing arc, and live furniture (ceiling cabinets dashed).
  * - Updates the camera / First-Person FOV cone at 60 FPS via requestAnimationFrame
  *   directly on an SVG <g> ref with ZERO React re-renders.
  * - Click anywhere inside Flat 304 to teleport / glide smoothly to that exact (x, z).
@@ -41,7 +42,6 @@ export const MiniMap2D: React.FC = () => {
   const catalogItems = useModelStore((s) => s.catalogItems);
   const selectedFurnitureId = useModelStore((s) => s.selectedFurnitureId);
   const activeRoom = useModelStore((s) => s.activeRoom);
-  const helperVariant = useModelStore((s) => s.helperVariant);
   const showLockOverlay = useModelStore((s) => s.showLockOverlay);
   const catalogOpen = useModelStore((s) => s.catalogOpen);
   const requestTeleport = useModelStore((s) => s.requestTeleport);
@@ -63,6 +63,18 @@ export const MiniMap2D: React.FC = () => {
     }
     return map;
   }, [catalogItems]);
+
+  /** Placed pieces at their real size, with the ones hanging from the ceiling drawn last */
+  const floorFirst = useMemo(
+    () =>
+      furniture
+        .flatMap((inst) => {
+          const item = catalogById.get(inst.catalogId);
+          return item ? [{ inst, item: sizedItem(item, inst) }] : [];
+        })
+        .sort((a, b) => Number(a.item.mount === 'ceiling') - Number(b.item.mount === 'ceiling')),
+    [furniture, catalogById]
+  );
 
   // Zero-rerender 60 FPS live camera pose & FOV cone updater
   useEffect(() => {
@@ -184,8 +196,6 @@ export const MiniMap2D: React.FC = () => {
     });
   };
 
-  const helperBounds = FRAMING_PLAN.helperRoom.bounds;
-  const helperOptA = FRAMING_PLAN.helperRoom.optionA;
   const kitchenDoor = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_KITCHEN');
   const bathDoor = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_BATH');
 
@@ -268,23 +278,6 @@ export const MiniMap2D: React.FC = () => {
                   <stop offset="70%" stopColor="#E8A85A" stopOpacity="0.24" />
                   <stop offset="100%" stopColor="#E8A85A" stopOpacity="0" />
                 </radialGradient>
-                <pattern
-                  id="loftHatch"
-                  width="0.22"
-                  height="0.22"
-                  patternUnits="userSpaceOnUse"
-                  patternTransform="rotate(45)"
-                >
-                  <line
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="0.22"
-                    stroke="#B5845A"
-                    strokeOpacity="0.32"
-                    strokeWidth="0.045"
-                  />
-                </pattern>
               </defs>
 
               {/* Main flat interior base slab */}
@@ -331,51 +324,11 @@ export const MiniMap2D: React.FC = () => {
                 );
               })}
 
-              {/* Dynamic Helper's Room Option A / Option B Zone Backdrop (furniture rendered live below) */}
-              <g>
-                <rect
-                  x={helperBounds.minX}
-                  y={helperBounds.minZ}
-                  width={helperBounds.maxX - helperBounds.minX}
-                  height={helperBounds.maxZ - helperBounds.minZ}
-                  fill={
-                    helperVariant === 'optionA'
-                      ? 'rgba(235, 221, 202, 0.34)'
-                      : 'url(#loftHatch)'
-                  }
-                  stroke="#B5845A"
-                  strokeWidth={0.05}
-                  strokeDasharray={helperVariant === 'optionB' ? '0.14 0.08' : undefined}
-                />
-                {helperVariant === 'optionA' && (
-                  <>
-                    {/* Sliding pocket doorway opening on west face */}
-                    <line
-                      x1={helperBounds.minX}
-                      y1={helperOptA.doorwayZ[0]}
-                      x2={helperBounds.minX}
-                      y2={helperOptA.doorwayZ[1]}
-                      stroke="#FAF7F2"
-                      strokeWidth={0.09}
-                    />
-                    <line
-                      x1={helperBounds.minX - 0.04}
-                      y1={helperOptA.doorwayZ[0] + 0.06}
-                      x2={helperBounds.minX - 0.04}
-                      y2={helperOptA.doorwayZ[1] - 0.06}
-                      stroke="#B5845A"
-                      strokeWidth={0.045}
-                    />
-                  </>
-                )}
-              </g>
-
               {/* Live Furniture Footprints */}
-              {furniture.map((inst) => {
-                const item = catalogById.get(inst.catalogId);
-                if (!item) return null;
+              {floorFirst.map(({ inst, item }) => {
                 const isSelected = inst.instanceId === selectedFurnitureId;
                 const isRug = item.category === 'rug';
+                const isHung = item.mount === 'ceiling';
                 const isRound =
                   item.generatorKey === 'rug_round' ||
                   item.generatorKey === 'table_pedestal' ||
@@ -409,8 +362,9 @@ export const MiniMap2D: React.FC = () => {
                         height={d}
                         rx={0.05}
                         fill={inst.colorHex}
-                        fillOpacity={isRug ? 0.42 : 0.85}
+                        fillOpacity={isHung ? 0.3 : isRug ? 0.42 : 0.85}
                         stroke={isSelected ? '#C26A27' : '#6E5C4D'}
+                        strokeDasharray={isHung ? '0.1 0.07' : undefined}
                         strokeWidth={isSelected ? 0.08 : 0.035}
                       />
                     )}
@@ -708,9 +662,7 @@ export const MiniMap2D: React.FC = () => {
           {/* Footer Micro-Hint */}
           <div className="mt-1.5 flex items-center justify-between px-0.5 text-[10px] text-cream-taupe">
             <span>點擊地圖即時傳送</span>
-            <span className="font-medium text-cream-caramel">
-              {helperVariant === 'optionA' ? '方案 A' : '方案 B'}
-            </span>
+            <span>虛線＝吊櫃</span>
           </div>
         </div>
       )}

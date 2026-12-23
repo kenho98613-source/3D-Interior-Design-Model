@@ -714,21 +714,9 @@ export const WetZonesAndMillwork: React.FC = () => {
           />
         </mesh>
 
-        {/* --- NORTH-EAST CORNER (X: 5.58..6.15, Z: -1.36..-0.80): Slim Cream Fridge + Top Bridge Cabinet --- */}
+        {/* --- NORTH-EAST CORNER (X: 5.58..6.15, Z: -1.36..-0.80): fridge alcove. The fridge itself is
+             movable furniture (`inst-kitchen-fridge`); only the bridge cabinet above is fixed --- */}
         <group position={[5.865, 0, -1.08]}>
-          <RoundedBox args={[0.56, 1.84, 0.56]} radius={0.016} smoothness={3} position={[0, 0.92, 0]} castShadow receiveShadow>
-            <meshStandardMaterial color="#EFEBE4" roughness={0.28} metalness={0.1} />
-          </RoundedBox>
-          {/* Freezer/Fridge horizontal split groove facing -X */}
-          <mesh position={[-0.281, 0.68, 0]}>
-            <boxGeometry args={[0.005, 0.012, 0.54]} />
-            <meshStandardMaterial color="#BFB8AE" roughness={0.5} />
-          </mesh>
-          {/* Brushed champagne vertical edge pull */}
-          <mesh position={[-0.282, 1.18, 0.21]}>
-            <boxGeometry args={[0.008, 0.28, 0.016]} />
-            <meshStandardMaterial color="#C5B39B" roughness={0.3} metalness={0.55} />
-          </mesh>
           {/* Seamless overhead cream bridge cabinet above fridge (Y = 1.86..2.50) */}
           <mesh position={[0, 2.18, 0]} castShadow>
             <boxGeometry args={[0.57, 0.64, 0.56]} />

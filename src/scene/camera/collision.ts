@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FRAMING_PLAN } from '../../store/useModelStore';
-import type { CollisionBox, HelperRoomVariant, RoomId } from '../../types/model';
+import type { CollisionBox, RoomId } from '../../types/model';
 
 /** Eye-level camera height for First-Person walkthrough (meters) */
 export const FP_EYE_HEIGHT = 1.58;
@@ -131,18 +131,6 @@ export function clamp2DTarget(
   return true;
 }
 
-/**
- * Standing showcase viewpoint right in front of the Helper's Room loft cabinet
- * when Option B is active (since Option B's lower pantry occupies the footprint).
- */
-export const HELPER_OPTION_B_FP_VIEW = {
-  x: 4.32,
-  y: FP_EYE_HEIGHT,
-  z: 3.45,
-  yaw: -Math.PI / 2,
-  pitch: -0.04,
-};
-
 /** Wrap angle into [-PI, PI] */
 export function normalizeAngle(angle: number): number {
   let a = angle;
@@ -187,15 +175,6 @@ export function yawPitchFromDirection(
   return { yaw, pitch };
 }
 
-/** Return active walk colliders filtered by the selected Helper's Room variant */
-export function getActiveWalkColliders(
-  helperVariant: HelperRoomVariant
-): readonly CollisionBox[] {
-  return FRAMING_PLAN.fpWalkColliders.filter(
-    (col) => !col.variantOnly || col.variantOnly === helperVariant
-  );
-}
-
 /**
  * Clamp (x, z) inside the outer L-shaped walkable envelope of Flat 304:
  *   - Main hall rectangle: X in [0, 6.165], Z in [0, 4.525]
@@ -234,7 +213,7 @@ export function clampToWalkableEnvelope(
 /**
  * Resolve circle-vs-AABB penetration against all active colliders.
  * Circle resolution smoothly guides the player around doorway corners
- * (Kitchen 680mm, Bathroom 780mm, Master 760mm, Single 900mm, Helper 720mm)
+ * (Kitchen 680mm, Bathroom 780mm, Master 760mm, Single 900mm)
  * without snagging.
  */
 export function resolveCircleColliders(
@@ -312,10 +291,9 @@ export function moveWithWallSlide(
   curZ: number,
   dx: number,
   dz: number,
-  helperVariant: HelperRoomVariant,
   radius: number = FP_PLAYER_RADIUS
 ): { x: number; z: number; blockedX: boolean; blockedZ: boolean } {
-  const colliders = getActiveWalkColliders(helperVariant);
+  const colliders = FRAMING_PLAN.fpWalkColliders;
   const totalDist = Math.hypot(dx, dz);
   if (totalDist < 1e-6) {
     const settled = resolveCircleColliders(curX, curZ, colliders, radius);
@@ -361,32 +339,23 @@ export function moveWithWallSlide(
 export function resolveSafeFpPoint(
   x: number,
   z: number,
-  helperVariant: HelperRoomVariant,
   radius: number = FP_PLAYER_RADIUS
 ): { x: number; z: number } {
   const clamped = clampToWalkableEnvelope(x, z, radius);
-  const colliders = getActiveWalkColliders(helperVariant);
+  const colliders = FRAMING_PLAN.fpWalkColliders;
   const resolved = resolveCircleColliders(clamped.x, clamped.z, colliders, radius);
   return { x: resolved.x, z: resolved.z };
 }
 
-/** Return a guaranteed-walkable First-Person spawn pose for a given room & helper variant */
+/** Return a guaranteed-walkable First-Person spawn pose for a given room */
 export function resolveSafeFpSpawn(
-  roomId: RoomId,
-  helperVariant: HelperRoomVariant
+  roomId: RoomId
 ): { x: number; y: number; z: number; yaw: number; pitch: number } {
-  // Option B fills the helper room footprint with a lower pantry + upper loft bed,
-  // so frame it cleanly from eye-level just outside the cabinet wall.
-  if (roomId === 'helper' && helperVariant === 'optionB') {
-    return { ...HELPER_OPTION_B_FP_VIEW };
-  }
-
   const room =
     FRAMING_PLAN.rooms.find((r) => r.id === roomId) ?? FRAMING_PLAN.rooms[0];
   const safe = resolveSafeFpPoint(
     room.fpSpawn.position[0],
-    room.fpSpawn.position[2],
-    helperVariant
+    room.fpSpawn.position[2]
   );
 
   return {

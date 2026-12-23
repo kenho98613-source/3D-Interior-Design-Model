@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { clampFurniturePosition, useModelStore } from '../../store/useModelStore';
+import { dimensionsOf, settle } from '../../furniture/placement';
+import { useModelStore } from '../../store/useModelStore';
 import type { FurnitureCatalogItem, FurnitureInstance } from '../../types/model';
 import { ProceduralFurnitureMesh } from './ProceduralFurnitureMesh';
 import { SelectionGizmo } from './SelectionGizmo';
 
-const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const UP = new THREE.Vector3(0, 1, 0);
 const DRAG_ACTIVATION_PX = 6;
 
 interface PointerTrackerRefs {
@@ -21,17 +22,25 @@ interface FurnitureNodeProps {
   selected: boolean;
   interactive: boolean;
   pointerTracker: PointerTrackerRefs;
-  onSelect: () => void;
+  /** All pieces under the pointer, nearest first */
+  onSelect: (instanceIds: string[]) => void;
 }
 
 const FurnitureNode: React.FC<FurnitureNodeProps> = ({
   instance,
-  item,
+  item: catalogItem,
   selected,
   interactive,
   pointerTracker,
   onSelect,
 }) => {
+  // Same object until the size really changes, so that moving a piece does not rebuild its model
+  const { width, depth, height } = dimensionsOf(catalogItem, instance);
+  const item = useMemo(
+    () => ({ ...catalogItem, dimensions: { width, depth, height } }),
+    [catalogItem, width, depth, height]
+  );
+
   const { camera, gl } = useThree();
 
   const [isDraggingThis, setIsDraggingThis] = useState(false);
@@ -41,6 +50,7 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
   const raycasterRef = useRef(new THREE.Raycaster());
   const ndcRef = useRef(new THREE.Vector2());
   const hitPointRef = useRef(new THREE.Vector3());
+  const planeRef = useRef(new THREE.Plane());
   const cleanupDragRef = useRef<(() => void) | null>(null);
   const bumpTimerRef = useRef<number | null>(null);
 
@@ -62,8 +72,8 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
     };
   }, [interactive, selected]);
 
-  const intersectFloorFromClient = useCallback(
-    (clientX: number, clientY: number): THREE.Vector3 | null => {
+  const intersectLevelFromClient = useCallback(
+    (clientX: number, clientY: number, levelY = 0): THREE.Vector3 | null => {
       const rect = gl.domElement.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return null;
       ndcRef.current.set(
@@ -72,7 +82,7 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
       );
       raycasterRef.current.setFromCamera(ndcRef.current, camera);
       const hit = raycasterRef.current.ray.intersectPlane(
-        FLOOR_PLANE,
+        planeRef.current.set(UP, -levelY),
         hitPointRef.current
       );
       return hit;
@@ -107,7 +117,9 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
         cleanupDragRef.current = null;
       }
 
-      const startHit = intersectFloorFromClient(e.clientX, e.clientY);
+      // A cabinet by the ceiling must follow the pointer at its own height, not at the floor
+      const levelY = item.mount === 'ceiling' ? e.point.y : 0;
+      const startHit = intersectLevelFromClient(e.clientX, e.clientY, levelY);
       if (!startHit) return;
 
       const dragPointerId = e.pointerId;
@@ -191,7 +203,7 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
           useModelStore.getState().setIsDraggingFurniture(true);
         }
 
-        const hit = intersectFloorFromClient(ev.clientX, ev.clientY);
+        const hit = intersectLevelFromClient(ev.clientX, ev.clientY, levelY);
         if (!hit) return;
 
         const latestStore = useModelStore.getState();
@@ -214,15 +226,7 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
           snap > 0 ? Math.round(desiredZ / snap) * snap : desiredZ;
 
         // Evaluate collision clamp to drive live wall-bump feedback
-        const clamped = clampFurniturePosition(
-          snappedX,
-          snappedZ,
-          item.dimensions.width,
-          item.dimensions.depth,
-          latestInst.rotationY,
-          item.category === 'rug'
-        );
-        setBlockedBy(clamped.blockedBy);
+        setBlockedBy(settle(latestInst, item, snappedX, snappedZ).blockedBy);
 
         latestStore.moveFurniture(
           instance.instanceId,
@@ -240,7 +244,7 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
       cleanupDragRef.current = abortDrag;
       pointerTracker.abortActiveGesture.current = abortDrag;
     },
-    [interactive, selected, instance, item, pointerTracker, intersectFloorFromClient]
+    [interactive, selected, instance, item, pointerTracker, intersectLevelFromClient]
   );
 
   const handleStartRotate = useCallback(
@@ -263,7 +267,7 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
         cleanupDragRef.current = null;
       }
 
-      const startHit = intersectFloorFromClient(e.clientX, e.clientY);
+      const startHit = intersectLevelFromClient(e.clientX, e.clientY);
       if (!startHit) return;
 
       const rotatePointerId = e.pointerId;
@@ -336,7 +340,7 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
 
         if (ev.pointerId !== rotatePointerId) return;
 
-        const hit = intersectFloorFromClient(ev.clientX, ev.clientY);
+        const hit = intersectLevelFromClient(ev.clientX, ev.clientY);
         if (!hit) return;
 
         const latestStore = useModelStore.getState();
@@ -361,15 +365,7 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
         const snappedRot =
           snapRad > 0 ? Math.round(nextRawAngle / snapRad) * snapRad : nextRawAngle;
 
-        const clamped = clampFurniturePosition(
-          latestInst.position[0],
-          latestInst.position[2],
-          item.dimensions.width,
-          item.dimensions.depth,
-          snappedRot,
-          item.category === 'rug'
-        );
-        setBlockedBy(clamped.blockedBy);
+        setBlockedBy(settle({ ...latestInst, rotationY: snappedRot }, item).blockedBy);
 
         latestStore.rotateFurniture(instance.instanceId, nextRawAngle, false);
       };
@@ -383,7 +379,7 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
       cleanupDragRef.current = abortRotate;
       pointerTracker.abortActiveGesture.current = abortRotate;
     },
-    [interactive, instance, item, pointerTracker, intersectFloorFromClient]
+    [interactive, instance, item, pointerTracker, intersectLevelFromClient]
   );
 
   const scale = instance.scale ?? 1;
@@ -397,6 +393,7 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
     >
       {/* Clickable & Mobile-Safe Draggable 3D Furniture Mesh */}
       <group
+        userData={{ instanceId: instance.instanceId }}
         onPointerDown={selected ? handlePointerDownSelected : undefined}
         onClick={(e) => {
           if (!interactive) return;
@@ -409,7 +406,10 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
             return;
           }
           e.stopPropagation();
-          onSelect();
+          const ids = e.intersections
+            .map((hit) => hit.eventObject.userData.instanceId as string | undefined)
+            .filter((id): id is string => id !== undefined);
+          onSelect([...new Set(ids)]);
         }}
         onPointerOver={(e) => {
           if (!interactive || instance.locked) return;
@@ -454,7 +454,6 @@ export const FurnitureSystem: React.FC = () => {
   const selectedFurnitureId = useModelStore((s) => s.selectedFurnitureId);
   const cameraMode = useModelStore((s) => s.cameraMode);
   const measureMode = useModelStore((s) => s.measureMode);
-  const selectFurniture = useModelStore((s) => s.selectFurniture);
 
   const interactive = cameraMode !== 'fp' && !measureMode;
 
@@ -632,6 +631,13 @@ export const FurnitureSystem: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  /** Clicking the same spot again reaches the piece behind, such as a bed under a ceiling cabinet */
+  const selectNext = useCallback((ids: string[]) => {
+    const { selectedFurnitureId: current, selectFurniture } = useModelStore.getState();
+    const index = current ? ids.indexOf(current) : -1;
+    selectFurniture(ids[(index + 1) % ids.length] ?? null);
+  }, []);
+
   return (
     <group name="editable-furniture-layer">
       {furniture.map((inst) => {
@@ -645,7 +651,7 @@ export const FurnitureSystem: React.FC = () => {
             selected={selectedFurnitureId === inst.instanceId}
             interactive={interactive}
             pointerTracker={pointerTracker}
-            onSelect={() => selectFurniture(inst.instanceId)}
+            onSelect={selectNext}
           />
         );
       })}

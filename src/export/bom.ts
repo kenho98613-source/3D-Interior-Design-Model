@@ -1,3 +1,4 @@
+import { sizedItem } from '../furniture/placement';
 import type {
   FramingPlanSpec,
   FurnitureCatalogItem,
@@ -17,12 +18,13 @@ const CATEGORY_LABEL_ZH: Record<FurnitureCategory, string> = {
   vanity: '梳妝台',
   chair: '座椅／梳妝凳',
   dining: '餐枱',
-  helper: '工人房模組',
+  helper: '玄關／工人區',
   lighting: '燈飾',
   decor: '裝飾／綠植',
   coffee_table: '茶几',
   tv_console: '電視櫃',
   desk_chair: '書枱／座椅／床頭几',
+  appliance: '雪櫃／電器',
 };
 
 const UNPRICED = '未定價';
@@ -42,7 +44,7 @@ export interface BomLine {
   unitPriceHKD: readonly [number, number] | null;
 }
 
-/** Groups identical pieces (same room, model, colour and scale) into numbered lines, ordered by room. */
+/** Groups identical pieces (same room, model, colour and size) into numbered lines, ordered by room. */
 export function buildBomLines(
   furniture: readonly FurnitureInstance[],
   catalogItems: readonly FurnitureCatalogItem[],
@@ -50,8 +52,20 @@ export function buildBomLines(
 ): BomLine[] {
   const catalogById = new Map(catalogItems.map((c) => [c.id, c]));
   const groups = new Map<string, FurnitureInstance[]>();
+  /** Catalog item at the real size of a placed piece */
+  const sized = (inst: FurnitureInstance) => {
+    const item = catalogById.get(inst.catalogId);
+    return item && sizedItem(item, inst);
+  };
   for (const inst of furniture) {
-    const key = [inst.roomId, inst.catalogId, inst.colorHex.toLowerCase(), inst.scale ?? 1].join('|');
+    const dims = sized(inst)?.dimensions;
+    const key = [
+      inst.roomId,
+      inst.catalogId,
+      inst.colorHex.toLowerCase(),
+      inst.scale ?? 1,
+      ...(dims ? [dims.width, dims.depth, dims.height] : []),
+    ].join('|');
     const group = groups.get(key);
     if (group) group.push(inst);
     else groups.set(key, [inst]);
@@ -62,7 +76,7 @@ export function buildBomLines(
     .sort((a, b) => roomOrder(a[0].roomId) - roomOrder(b[0].roomId))
     .map((instances, index) => {
       const { roomId, catalogId, colorHex, scale = 1 } = instances[0];
-      const item = catalogById.get(catalogId);
+      const item = sized(instances[0]);
       const toMm = (m: number) => Math.round(m * scale * 1000);
       return {
         no: index + 1,
@@ -147,7 +161,7 @@ export function buildBomCsv(lines: readonly BomLine[], plan: FramingPlanSpec): s
   ]);
   rows.push([]);
   rows.push(['備註：價錢為 Catalog 參考價範圍，並非正式報價。']);
-  rows.push(['備註：本清單只包括可移動擺放的傢俬，不包括電視牆訂造櫃、廚櫃、廚房電器、潔具及間隔牆／趟門工程。']);
+  rows.push(['備註：本清單只包括可移動擺放的傢俬，不包括電視牆訂造櫃、廚櫃、嵌入式廚房電器、潔具及間隔牆／趟門工程。']);
 
   return '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

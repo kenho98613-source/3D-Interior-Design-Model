@@ -1,13 +1,14 @@
 import { create } from 'zustand';
-import framingPlanRaw from '../data/framingPlan304.json';
-import { resolveSurvey } from '../data/surveyParams';
+import { BUILT_IN_CATALOG_ITEMS } from '../data/builtInCatalog';
+import { INITIAL_FURNITURE } from '../data/defaultLayout';
+import { FRAMING_PLAN, SURVEY } from '../data/plan';
+import { FLOATING_TV_BASE_Y, resized, settle } from '../furniture/placement';
 import type {
   CameraMode,
-  FramingPlanSpec,
   FurnitureCatalogItem,
+  FurnitureDimensions,
   FurnitureInstance,
   FurniturePlugin,
-  HelperRoomVariant,
   LightingPreset,
   LockedElementNotice,
   MeasurementItem,
@@ -17,13 +18,7 @@ import type {
   Vec3Tuple,
 } from '../types/model';
 
-const resolved = resolveSurvey(framingPlanRaw as unknown as FramingPlanSpec);
-
-/** Immutable Framing Plan specification for Ko Hei Court 3/F Flat 304, with survey values applied */
-export const FRAMING_PLAN: FramingPlanSpec = Object.freeze(resolved.plan);
-
-/** Geometry derived from `pendingSurveyParams` (beams, plaster, MCB, Option B headroom) */
-export const SURVEY = Object.freeze(resolved.survey);
+export { FRAMING_PLAN, INITIAL_FURNITURE, SURVEY };
 
 /**
  * Shared exact millimeter coordinate contract for the upgraded TV Feature Wall
@@ -78,7 +73,7 @@ export const TV_WALL_MILLWORK = Object.freeze({
     consoleWidth: 0.94,
     consoleDepth: 0.32,
     consoleHeight: 0.3,
-    consoleBaseY: 0.28,
+    consoleBaseY: FLOATING_TV_BASE_Y,
     consoleTopY: 0.58,
     consoleCenterZ: 2.255,
   },
@@ -144,7 +139,7 @@ export const DEFAULT_PLUGINS: FurniturePlugin[] = [
     sourceType: 'procedural',
     enabled: true,
     categories: ['wardrobe'],
-    descriptionZh: '8+ 款到頂衣櫃、長虹玻璃衣櫃、C 字形中空展示衣櫃與橋式床頭吊櫃系統。',
+    descriptionZh: '到頂衣櫃、貼天花凌空吊衣櫃、長虹玻璃衣櫃、C 字形中空展示衣櫃與橋式床頭吊櫃系統，尺寸可即時調校。',
   },
   {
     id: 'plugin-vanity-pc',
@@ -160,13 +155,24 @@ export const DEFAULT_PLUGINS: FurniturePlugin[] = [
   {
     id: 'plugin-helper-modular',
     name: 'Helper Room Modular Furniture',
-    nameZh: '工人房可移動模組傢俬插件包（方案 A / B）',
+    nameZh: '工人姐姐區可移動模組傢俬插件包',
     version: '1.0.0',
     author: 'Ko Hei 304 Swarm Studio',
     sourceType: 'procedural',
     enabled: true,
     categories: ['helper', 'bed', 'wardrobe', 'dining'],
-    descriptionZh: '方案 A 儲物單人床、方案 B 閣樓上床連爬梯、背光茶水櫃及玄關兔仔鞋櫃。',
+    descriptionZh: '閣樓床連爬梯、床下三門衣櫃、玄關鞋櫃連偷空格、背光茶水櫃及咖啡吧。',
+  },
+  {
+    id: 'plugin-appliances',
+    name: 'Kitchen Appliances',
+    nameZh: '奶油風雪櫃插件包',
+    version: '1.0.0',
+    author: 'Ko Hei 304 Swarm Studio',
+    sourceType: 'procedural',
+    enabled: true,
+    categories: ['appliance'],
+    descriptionZh: '窄身雙門、法式三門及復古迷你三款雪櫃，可放廚房或客飯廳。',
   },
   {
     id: 'custom-glb-loader',
@@ -468,7 +474,8 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     nameEn: 'Full-Height Handleless Cream Wardrobe',
     category: 'wardrobe',
     roomHint: 'master',
-    dimensions: { width: 1.62, depth: 0.54, height: 2.42 },
+    dimensions: { width: 1.62, depth: 0.54, height: 2.52 },
+    mount: 'floor-to-ceiling',
     defaultColor: '#F4EFE8',
     swatches: [
       { id: 'cream', nameZh: '膚感啞光奶白', hex: '#F4EFE8', roughness: 0.35 },
@@ -487,7 +494,8 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     nameEn: 'Slim Reeded-Glass Cream Wardrobe',
     category: 'wardrobe',
     roomHint: 'single',
-    dimensions: { width: 1.0, depth: 0.48, height: 2.38 },
+    dimensions: { width: 1.0, depth: 0.48, height: 2.52 },
+    mount: 'floor-to-ceiling',
     defaultColor: '#EFE9E0',
     swatches: [
       { id: 'cream', nameZh: '奶白配長虹玻璃', hex: '#EFE9E0', roughness: 0.36 },
@@ -684,7 +692,8 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     nameEn: '3-Door Floor-to-Ceiling Wardrobe',
     category: 'wardrobe',
     roomHint: 'master',
-    dimensions: { width: 1.5, depth: 0.58, height: 2.48 },
+    dimensions: { width: 1.5, depth: 0.58, height: 2.52 },
+    mount: 'floor-to-ceiling',
     defaultColor: '#F4EFE8',
     swatches: [{ id: 'cream', nameZh: '奶白烤漆', hex: '#F4EFE8', roughness: 0.38 }],
     estimatedPriceHKD: [6800, 10500],
@@ -700,7 +709,8 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     nameEn: 'Reeded Glass Wardrobe',
     category: 'wardrobe',
     roomHint: 'master',
-    dimensions: { width: 1.2, depth: 0.58, height: 2.48 },
+    dimensions: { width: 1.2, depth: 0.58, height: 2.52 },
+    mount: 'floor-to-ceiling',
     defaultColor: '#EAE5DE',
     swatches: [{ id: 'glass', nameZh: '長虹玻璃', hex: '#EAE5DE', roughness: 0.2 }],
     estimatedPriceHKD: [7500, 11800],
@@ -716,7 +726,8 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     nameEn: 'Overhead Cabinet & 2-Door Wardrobe',
     category: 'wardrobe',
     roomHint: 'master',
-    dimensions: { width: 1.2, depth: 0.58, height: 2.5 },
+    dimensions: { width: 1.2, depth: 0.58, height: 2.52 },
+    mount: 'floor-to-ceiling',
     defaultColor: '#F4EFE8',
     swatches: [{ id: 'cream', nameZh: '奶白', hex: '#F4EFE8', roughness: 0.38 }],
     estimatedPriceHKD: [7200, 11000],
@@ -732,7 +743,8 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     nameEn: 'C-Shape Hanging Wardrobe with Backlit Niche',
     category: 'wardrobe',
     roomHint: 'master',
-    dimensions: { width: 1.5, depth: 0.58, height: 2.5 },
+    dimensions: { width: 1.5, depth: 0.58, height: 2.52 },
+    mount: 'floor-to-ceiling',
     defaultColor: '#F4EFE8',
     swatches: [{ id: 'cream', nameZh: '奶白橡木', hex: '#F4EFE8', roughness: 0.38 }],
     estimatedPriceHKD: [8800, 13800],
@@ -748,7 +760,9 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     nameEn: 'Bridge Overhead Bedside Wardrobe System',
     category: 'wardrobe',
     roomHint: 'master',
-    dimensions: { width: 2.15, depth: 0.56, height: 2.5 },
+    dimensions: { width: 2.15, depth: 0.56, height: 2.52 },
+    mount: 'floor-to-ceiling',
+    sizeLimits: { width: [1.6, 3], depth: [0.3, 0.8] },
     defaultColor: '#F4EFE8',
     swatches: [{ id: 'cream', nameZh: '奶白', hex: '#F4EFE8', roughness: 0.38 }],
     estimatedPriceHKD: [12500, 18500],
@@ -764,7 +778,9 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     nameEn: 'L-Corner Wardrobe with Top Cabinets',
     category: 'wardrobe',
     roomHint: 'master',
-    dimensions: { width: 1.45, depth: 1.15, height: 2.5 },
+    dimensions: { width: 1.45, depth: 1.15, height: 2.52 },
+    mount: 'floor-to-ceiling',
+    sizeLimits: { width: [1.2, 2.4], depth: [0.9, 1.6] },
     defaultColor: '#F4EFE8',
     swatches: [{ id: 'cream', nameZh: '奶白', hex: '#F4EFE8', roughness: 0.38 }],
     estimatedPriceHKD: [13500, 19800],
@@ -780,7 +796,8 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     nameEn: 'Sliding Door Wardrobe with Top Cabinets',
     category: 'wardrobe',
     roomHint: 'master',
-    dimensions: { width: 1.4, depth: 0.58, height: 2.5 },
+    dimensions: { width: 1.4, depth: 0.58, height: 2.52 },
+    mount: 'floor-to-ceiling',
     defaultColor: '#F4EFE8',
     swatches: [{ id: 'cream', nameZh: '奶白', hex: '#F4EFE8', roughness: 0.38 }],
     estimatedPriceHKD: [8200, 12500],
@@ -792,18 +809,19 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
   {
     id: 'wardrobe-helper-slim',
     pluginId: 'plugin-wardrobes',
-    nameZh: '工人房窄身到頂儲物衣櫃',
+    nameZh: '工人姐姐區窄身到頂儲物衣櫃',
     nameEn: 'Helper Room Slim Full-Height Wardrobe',
     category: 'wardrobe',
     roomHint: 'helper',
-    dimensions: { width: 0.6, depth: 0.48, height: 2.4 },
+    dimensions: { width: 0.6, depth: 0.48, height: 2.52 },
+    mount: 'floor-to-ceiling',
     defaultColor: '#F4EFE8',
     swatches: [{ id: 'cream', nameZh: '奶白', hex: '#F4EFE8', roughness: 0.42 }],
     estimatedPriceHKD: [3500, 5500],
     sourceType: 'procedural',
     generatorKey: 'wardrobe_helper_slim',
-    descriptionZh: '專為工人房定制的 600mm 窄身到頂衣櫃。',
-    tags: ['工人房', '窄身收納'],
+    descriptionZh: '專為工人姐姐區定制的 600mm 窄身到頂衣櫃。',
+    tags: ['工人姐姐', '窄身收納'],
   },
 
   // --- MASTER VANITY & PC WORKSTATIONS (plugin-vanity-pc) ---
@@ -863,6 +881,7 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     category: 'desk',
     roomHint: 'single',
     dimensions: { width: 1.2, depth: 0.58, height: 1.28 },
+    sizeLimits: { width: [1, 1.6], depth: [0.45, 0.7] },
     defaultColor: '#DFC39D',
     swatches: [{ id: 'oak', nameZh: '淺橡木', hex: '#DFC39D', roughness: 0.52 }],
     estimatedPriceHKD: [4500, 7800],
@@ -922,26 +941,10 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
 
   // --- MOVABLE HELPER MODULAR FURNITURE (plugin-helper-modular) ---
   {
-    id: 'helper-bed-storage',
-    pluginId: 'plugin-helper-modular',
-    nameZh: '方案 A 450mm 儲物單人床',
-    nameEn: 'Helper Storage Bed (Option A)',
-    category: 'helper',
-    roomHint: 'helper',
-    dimensions: { width: 0.92, depth: 1.88, height: 0.72 },
-    defaultColor: '#F4EFE8',
-    swatches: [{ id: 'cream', nameZh: '奶白橡木', hex: '#F4EFE8', roughness: 0.42 }],
-    estimatedPriceHKD: [3200, 5200],
-    sourceType: 'procedural',
-    generatorKey: 'helper_bed_storage',
-    descriptionZh: '方案 A 專用 450mm 高儲物單人床。完全可移動、旋轉與自定義。',
-    tags: ['工人房方案A', '儲物單人床', '可移動'],
-  },
-  {
     id: 'helper-loft-bed-unit',
     pluginId: 'plugin-helper-modular',
-    nameZh: '方案 B 閣樓上床連爬梯及護欄組合',
-    nameEn: 'Helper Loft Bed Unit with Ladder (Option B)',
+    nameZh: '閣樓床連爬梯及護欄組合',
+    nameEn: 'Helper Loft Bed Unit with Ladder',
     category: 'helper',
     roomHint: 'helper',
     dimensions: { width: 1.04, depth: 1.95, height: 2.15 },
@@ -950,14 +953,14 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     estimatedPriceHKD: [7800, 12500],
     sourceType: 'procedural',
     generatorKey: 'helper_loft_bed',
-    descriptionZh: '方案 B 專用閣樓上床連直梯及圓弧護欄。完全可移動、旋轉與自定義。',
-    tags: ['工人房方案B', '閣樓床', '可移動'],
+    descriptionZh: '閣樓床連直梯、三邊圓弧護欄及床底 3000K 燈。床板底淨高 1,450 mm，下方可放三門衣櫃及鞋櫃。',
+    tags: ['工人姐姐', '閣樓床', '可移動'],
   },
   {
     id: 'helper-pantry-backlit',
     pluginId: 'plugin-helper-modular',
-    nameZh: '方案 B 下層 3000K 背光儲物架櫃',
-    nameEn: 'Helper Lower Backlit Pantry Cabinet (Option B)',
+    nameZh: '3000K 背光儲物架櫃',
+    nameEn: 'Backlit Pantry Cabinet',
     category: 'helper',
     roomHint: 'helper',
     dimensions: { width: 0.82, depth: 0.42, height: 1.42 },
@@ -966,8 +969,8 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     estimatedPriceHKD: [2800, 4500],
     sourceType: 'procedural',
     generatorKey: 'helper_pantry_backlit',
-    descriptionZh: '方案 B 下層發光茶水收納架櫃連 3000K 燈帶。',
-    tags: ['工人房方案B', '茶水櫃', '3000K燈光'],
+    descriptionZh: '發光茶水收納架櫃連 3000K 燈帶，可放閣樓床下。',
+    tags: ['工人姐姐', '茶水櫃', '3000K燈光'],
   },
   {
     id: 'helper-entry-bunny-shoe',
@@ -1001,273 +1004,9 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     descriptionZh: '客廳廊道旁的精緻咖啡吧餐邊櫃，附意式咖啡機。',
     tags: ['咖啡吧', '餐邊櫃'],
   },
+
+  ...BUILT_IN_CATALOG_ITEMS,
 ];
-
-export const HELPER_OPTION_A_FURNITURE: FurnitureInstance[] = [
-  {
-    instanceId: 'inst-helper-bed-a',
-    catalogId: 'helper-bed-storage',
-    roomId: 'helper',
-    position: [5.68, 0, 3.55],
-    rotationY: 0,
-    colorHex: '#F4EFE8',
-    presetGroup: 'helper-optionA',
-  },
-  {
-    instanceId: 'inst-helper-coffee-bar',
-    catalogId: 'helper-coffee-bar',
-    roomId: 'helper',
-    position: [4.86, 0, 3.88],
-    rotationY: -Math.PI / 2,
-    colorHex: '#F4EFE8',
-    presetGroup: 'helper-optionA',
-  },
-  {
-    instanceId: 'inst-helper-bunny-shoe',
-    catalogId: 'helper-entry-bunny-shoe',
-    roomId: 'helper',
-    position: [4.86, 0, 2.56],
-    rotationY: Math.PI,
-    colorHex: '#F4EFE8',
-    presetGroup: 'helper-optionA',
-  },
-];
-
-export const HELPER_OPTION_B_FURNITURE: FurnitureInstance[] = [
-  {
-    instanceId: 'inst-helper-loft-b',
-    catalogId: 'helper-loft-bed-unit',
-    roomId: 'helper',
-    position: [5.63, 0, 3.50],
-    rotationY: Math.PI,
-    colorHex: '#F4EFE8',
-    presetGroup: 'helper-optionB',
-  },
-  {
-    instanceId: 'inst-helper-pantry-b',
-    catalogId: 'helper-pantry-backlit',
-    roomId: 'helper',
-    position: [5.52, 0, 3.16],
-    rotationY: -Math.PI / 2,
-    colorHex: '#F4EFE8',
-    presetGroup: 'helper-optionB',
-  },
-  {
-    instanceId: 'inst-helper-coffee-bar-b',
-    catalogId: 'helper-coffee-bar',
-    roomId: 'helper',
-    position: [4.86, 0, 3.92],
-    rotationY: -Math.PI / 2,
-    colorHex: '#F4EFE8',
-    presetGroup: 'helper-optionB',
-  },
-  {
-    instanceId: 'inst-helper-bunny-shoe-b',
-    catalogId: 'helper-entry-bunny-shoe',
-    roomId: 'helper',
-    position: [4.88, 0, 2.58],
-    rotationY: Math.PI,
-    colorHex: '#F4EFE8',
-    presetGroup: 'helper-optionB',
-  },
-];
-
-export const INITIAL_FURNITURE: FurnitureInstance[] = [
-  // Living Room (X: 2.10..5.065, Z: 2.085..4.525)
-  {
-    instanceId: 'inst-sofa-main',
-    catalogId: 'sofa-cream-l-left',
-    roomId: 'living',
-    position: [3.45, 0, 3.70],
-    rotationY: Math.PI,
-    colorHex: '#EAE2D8',
-  },
-  {
-    instanceId: 'inst-rug-living',
-    catalogId: 'rug-woven-oatmeal',
-    roomId: 'living',
-    position: [3.55, 0, 3.28],
-    rotationY: 0,
-    colorHex: '#E5DDD1',
-  },
-  {
-    instanceId: 'inst-coffee-table',
-    catalogId: 'table-pedestal-greige',
-    roomId: 'living',
-    position: [3.55, 0, 3.16],
-    rotationY: 0,
-    colorHex: '#C6B9A2',
-  },
-  {
-    instanceId: 'inst-tv-console',
-    catalogId: 'tv-floating-rounded',
-    roomId: 'living',
-    position: [
-      TV_WALL_MILLWORK.centerTvBay.centerX,
-      TV_WALL_MILLWORK.centerTvBay.consoleBaseY,
-      TV_WALL_MILLWORK.centerTvBay.consoleCenterZ,
-    ],
-    rotationY: 0,
-    colorHex: '#F4EFE8',
-  },
-  {
-    instanceId: 'inst-floor-lamp',
-    catalogId: 'lamp-arc-cream',
-    roomId: 'living',
-    position: [2.36, 0, 4.22],
-    rotationY: 0.5,
-    colorHex: '#F6EFE4',
-  },
-  {
-    instanceId: 'inst-olive-plant',
-    catalogId: 'plant-olive-pot',
-    roomId: 'living',
-    position: [4.46, 0, 4.28],
-    rotationY: 0,
-    colorHex: '#7C8E6B',
-  },
-
-  // Master Bedroom (X: 0..2.875, Z: 0..2.085)
-  {
-    instanceId: 'inst-master-bed',
-    catalogId: 'bed-master-platform',
-    roomId: 'master',
-    position: [0.98, 0, 0.72],
-    rotationY: Math.PI / 2,
-    colorHex: '#EAE2D6',
-  },
-  {
-    instanceId: 'inst-master-wardrobe',
-    catalogId: 'wardrobe-c-shape-hanging',
-    roomId: 'master',
-    position: [2.58, 0, 0.88],
-    rotationY: -Math.PI / 2,
-    colorHex: '#F4EFE8',
-  },
-  {
-    instanceId: 'inst-master-vanity',
-    catalogId: 'vanity-floating-legless',
-    roomId: 'master',
-    position: [1.32, 0, 1.81],
-    rotationY: Math.PI,
-    colorHex: '#F4EFE8',
-  },
-  {
-    instanceId: 'inst-master-ottoman',
-    catalogId: 'ottoman-tuck-boucle',
-    roomId: 'master',
-    position: [1.32, 0, 1.70],
-    rotationY: Math.PI,
-    colorHex: '#F3EDE4',
-  },
-  {
-    instanceId: 'inst-master-nightstand',
-    catalogId: 'nightstand-rounded-oak',
-    roomId: 'master',
-    position: [0.24, 0, 1.74],
-    rotationY: 0,
-    colorHex: '#F3EDE4',
-  },
-
-  // Single Bedroom (X: 0..2.10, Z: 2.085..4.525)
-  {
-    instanceId: 'inst-single-bed',
-    catalogId: 'bed-single-storage',
-    roomId: 'single',
-    position: [1.02, 0, 3.98],
-    rotationY: Math.PI / 2,
-    colorHex: '#ECE5DA',
-  },
-  {
-    instanceId: 'inst-single-desk',
-    catalogId: 'desk-pc-workstation',
-    roomId: 'single',
-    position: [0.65, 0, 2.36],
-    rotationY: 0,
-    colorHex: '#DFC39D',
-  },
-  {
-    instanceId: 'inst-single-chair',
-    catalogId: 'chair-ergo-cream',
-    roomId: 'single',
-    position: [0.65, 0, 2.88],
-    rotationY: Math.PI,
-    colorHex: '#EAE5DE',
-  },
-  {
-    instanceId: 'inst-single-nightstand',
-    catalogId: 'nightstand-rounded-oak',
-    roomId: 'single',
-    position: [1.74, 0, 3.26],
-    rotationY: -Math.PI / 2,
-    colorHex: '#F3EDE4',
-  },
-
-  ...HELPER_OPTION_A_FURNITURE,
-];
-
-/**
- * Clamp a furniture item's (x, z) position against the immutable Framing Plan
- * outer envelope, Concrete VBK wet zones, main entrance door clearance, and
- * structural walls so furniture can glide smoothly along walls without penetrating them.
- */
-export function clampFurniturePosition(
-  targetX: number,
-  targetZ: number,
-  width: number,
-  depth: number,
-  rotationY: number,
-  isRug = false
-): { x: number; z: number; blockedBy: string | null } {
-  const absCos = Math.abs(Math.cos(rotationY));
-  const absSin = Math.abs(Math.sin(rotationY));
-  const halfX = (absCos * width + absSin * depth) * 0.5;
-  const halfZ = (absSin * width + absCos * depth) * 0.5;
-
-  const pad = Math.max(0.02, SURVEY.plasterM + 0.005);
-  let x = Math.max(FRAMING_PLAN.envelope.minX + pad + halfX, Math.min(FRAMING_PLAN.envelope.maxX - pad - halfX, targetX));
-  let z = Math.max(FRAMING_PLAN.envelope.hallMinZ + pad + halfZ, Math.min(FRAMING_PLAN.envelope.hallMaxZ - pad - halfZ, targetZ));
-  let blockedBy: string | null = null;
-
-  if (x !== targetX || z !== targetZ) {
-    blockedBy = 'Framing Plan 外牆／主力結構牆（不可改動）';
-  }
-
-  // Rugs sit flat on the floor and only collide with structural/VBK/helper blocks
-  const colliders = FRAMING_PLAN.staticColliders;
-  for (let pass = 0; pass < 2; pass++) {
-    for (const col of colliders) {
-      if (isRug && col.category === 'door_swing_clearance') continue;
-      if (col.category === 'structural_wall') continue; // Already handled by outer envelope clamp
-
-      const fMinX = x - halfX;
-      const fMaxX = x + halfX;
-      const fMinZ = z - halfZ;
-      const fMaxZ = z + halfZ;
-
-      const overlapX = Math.min(fMaxX, col.maxX) - Math.max(fMinX, col.minX);
-      const overlapZ = Math.min(fMaxZ, col.maxZ) - Math.max(fMinZ, col.minZ);
-
-      if (overlapX > 0.001 && overlapZ > 0.001) {
-        if (overlapX < overlapZ) {
-          const centerColX = (col.minX + col.maxX) * 0.5;
-          x += x < centerColX ? -(overlapX + 0.002) : overlapX + 0.002;
-        } else {
-          const centerColZ = (col.minZ + col.maxZ) * 0.5;
-          z += z < centerColZ ? -(overlapZ + 0.002) : overlapZ + 0.002;
-        }
-        if (col.locked) {
-          blockedBy = col.label ?? 'Framing Plan 結構鎖定區';
-        }
-      }
-    }
-    // Re-clamp outer envelope after push-out
-    x = Math.max(FRAMING_PLAN.envelope.minX + pad + halfX, Math.min(FRAMING_PLAN.envelope.maxX - pad - halfX, x));
-    z = Math.max(FRAMING_PLAN.envelope.hallMinZ + pad + halfZ, Math.min(FRAMING_PLAN.envelope.hallMaxZ - pad - halfZ, z));
-  }
-
-  return { x, z, blockedBy };
-}
 
 export function inferRoomFromPosition(x: number, z: number): RoomId {
   for (const room of FRAMING_PLAN.rooms) {
@@ -1279,14 +1018,18 @@ export function inferRoomFromPosition(x: number, z: number): RoomId {
   return 'living';
 }
 
-/** Helper's room option that a furniture list belongs to; `fallback` if it has no preset items. */
-export function helperVariantOf(
-  furniture: readonly FurnitureInstance[],
-  fallback: HelperRoomVariant
-): HelperRoomVariant {
-  const group = furniture.find((f) => f.presetGroup)?.presetGroup;
-  if (!group) return fallback;
-  return group === 'helper-optionB' ? 'optionB' : 'optionA';
+/** Height off the floor that a newly placed piece starts at. */
+function baseYOf(item: FurnitureCatalogItem): number {
+  return item.id === 'tv-floating-rounded' ? FLOATING_TV_BASE_Y : 0;
+}
+
+/** Keep a piece out of the walls, at its right height, and in the room it now stands in. */
+function place(inst: FurnitureInstance, item: FurnitureCatalogItem): FurnitureInstance {
+  const settled = settle(inst, item).inst;
+  return {
+    ...settled,
+    roomId: inferRoomFromPosition(settled.position[0], settled.position[2]),
+  };
 }
 
 interface ModelStoreState {
@@ -1298,7 +1041,6 @@ interface ModelStoreState {
   lockOrbitOrigin: boolean;
 
   // Architecture & Visuals
-  helperVariant: HelperRoomVariant;
   lightingPreset: LightingPreset;
   showLockOverlay: boolean;
   showCutawayWalls: boolean;
@@ -1314,6 +1056,10 @@ interface ModelStoreState {
   // Measure / Ruler Tool State
   measureMode: boolean;
   measureVerticalEnabled: boolean;
+  /** Object snap: jump to corners, midpoints and edges */
+  measureSnapEnabled: boolean;
+  /** Keep lines straight along one axis */
+  measureOrthoEnabled: boolean;
   measurements: MeasurementItem[];
   pendingMeasureStart: Vec3Tuple | null;
 
@@ -1334,7 +1080,6 @@ interface ModelStoreState {
   setLockOrbitOrigin: (locked: boolean) => void;
 
   // Actions — Architecture & UI
-  setHelperVariant: (variant: HelperRoomVariant) => void;
   setLightingPreset: (preset: LightingPreset) => void;
   toggleLockOverlay: () => void;
   toggleCutawayWalls: () => void;
@@ -1349,8 +1094,10 @@ interface ModelStoreState {
   // Actions — Measure / Ruler Tool
   setMeasureMode: (enabled: boolean) => void;
   setMeasureVerticalEnabled: (enabled: boolean) => void;
+  setMeasureSnapEnabled: (enabled: boolean) => void;
+  setMeasureOrthoEnabled: (enabled: boolean) => void;
   setPendingMeasureStart: (pt: Vec3Tuple | null) => void;
-  addMeasurement: (start: Vec3Tuple, end: Vec3Tuple, label?: string) => MeasurementItem;
+  addMeasurement: (start: Vec3Tuple, end: Vec3Tuple, planar: boolean) => MeasurementItem;
   removeMeasurement: (id: string) => void;
   undoMeasurement: () => void;
   clearMeasurements: () => void;
@@ -1372,6 +1119,12 @@ interface ModelStoreState {
   swapFurnitureModel: (instanceId: string, newCatalogId: string) => void;
   moveFurniture: (instanceId: string, nextPos: Vec3Tuple, commitHistory?: boolean) => void;
   rotateFurniture: (instanceId: string, nextRotationY: number, commitHistory?: boolean) => void;
+  /** Change sizes in metres; `null` goes back to the catalog size */
+  resizeFurniture: (
+    instanceId: string,
+    patch: Partial<FurnitureDimensions> | null,
+    commitHistory?: boolean
+  ) => void;
   updateFurnitureColor: (instanceId: string, colorHex: string) => void;
   removeFurniture: (instanceId: string) => void;
   commitHistorySnapshot: () => void;
@@ -1391,7 +1144,6 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
   isDraggingFurniture: false,
   lockOrbitOrigin: true,
 
-  helperVariant: 'optionA',
   lightingPreset: 'daylight',
   showLockOverlay: false,
   showCutawayWalls: true,
@@ -1405,6 +1157,8 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
 
   measureMode: false,
   measureVerticalEnabled: false,
+  measureSnapEnabled: true,
+  measureOrthoEnabled: false,
   measurements: [],
   pendingMeasureStart: null,
 
@@ -1439,20 +1193,6 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
   setIsDraggingFurniture: (dragging) => set({ isDraggingFurniture: dragging }),
 
   setLockOrbitOrigin: (locked) => set({ lockOrbitOrigin: locked }),
-
-  setHelperVariant: (variant) => {
-    set((state) => {
-      const nonHelperFurniture = state.furniture.filter(
-        (f) => f.presetGroup !== 'helper-optionA' && f.presetGroup !== 'helper-optionB'
-      );
-      const nextHelperFurniture =
-        variant === 'optionA' ? HELPER_OPTION_A_FURNITURE : HELPER_OPTION_B_FURNITURE;
-      return {
-        helperVariant: variant,
-        furniture: [...nonHelperFurniture, ...nextHelperFurniture],
-      };
-    });
-  },
 
   setLightingPreset: (preset) => set({ lightingPreset: preset }),
 
@@ -1495,9 +1235,13 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
   setMeasureVerticalEnabled: (enabled) =>
     set({ measureVerticalEnabled: enabled, pendingMeasureStart: null }),
 
+  setMeasureSnapEnabled: (enabled) => set({ measureSnapEnabled: enabled }),
+
+  setMeasureOrthoEnabled: (enabled) => set({ measureOrthoEnabled: enabled }),
+
   setPendingMeasureStart: (pt) => set({ pendingMeasureStart: pt }),
 
-  addMeasurement: (start, end, label) => {
+  addMeasurement: (start, end, planar) => {
     const dx = end[0] - start[0];
     const dy = end[1] - start[1];
     const dz = end[2] - start[2];
@@ -1513,7 +1257,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
       distanceMm,
       horizontalMm,
       verticalMm,
-      label,
+      planar,
     };
 
     set((state) => ({
@@ -1615,20 +1359,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     const defaultZ = preferredPos
       ? preferredPos[2]
       : (room.bounds.minZ + room.bounds.maxZ) * 0.5;
-    const defaultY = preferredPos
-      ? preferredPos[1]
-      : item.category === 'tv_console' && item.id === 'tv-floating-rounded'
-        ? TV_WALL_MILLWORK.centerTvBay.consoleBaseY
-        : 0;
-
-    const clamped = clampFurniturePosition(
-      defaultX,
-      defaultZ,
-      item.dimensions.width,
-      item.dimensions.depth,
-      0,
-      item.category === 'rug'
-    );
+    const defaultY = preferredPos ? preferredPos[1] : baseYOf(item);
 
     // The counter restarts on reload, so skip ids already used by a restored layout
     let instanceId: string;
@@ -1636,14 +1367,17 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
       instanceCounter += 1;
       instanceId = `inst-${catalogId}-${instanceCounter}`;
     } while (state.furniture.some((f) => f.instanceId === instanceId));
-    const newInst: FurnitureInstance = {
-      instanceId,
-      catalogId,
-      roomId: inferRoomFromPosition(clamped.x, clamped.z),
-      position: [clamped.x, defaultY, clamped.z],
-      rotationY: 0,
-      colorHex: item.defaultColor,
-    };
+    const newInst = place(
+      {
+        instanceId,
+        catalogId,
+        roomId: item.roomHint,
+        position: [defaultX, defaultY, defaultZ],
+        rotationY: 0,
+        colorHex: item.defaultColor,
+      },
+      item
+    );
 
     set({
       historyPast: [...state.historyPast.slice(-29), state.furniture],
@@ -1660,36 +1394,22 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     const newItem = state.catalogItems.find((c) => c.id === newCatalogId);
     if (!target || !newItem) return;
 
-    const clamped = clampFurniturePosition(
-      target.position[0],
-      target.position[2],
-      newItem.dimensions.width,
-      newItem.dimensions.depth,
-      target.rotationY,
-      newItem.category === 'rug'
+    // The new model brings its own sizes and height off the floor
+    const swapped = place(
+      {
+        ...target,
+        catalogId: newCatalogId,
+        colorHex: newItem.defaultColor,
+        size: undefined,
+        position: [target.position[0], baseYOf(newItem), target.position[2]],
+      },
+      newItem
     );
-
-    const nextY =
-      newItem.id === 'tv-floating-rounded'
-        ? TV_WALL_MILLWORK.centerTvBay.consoleBaseY
-        : newItem.category === 'tv_console'
-          ? 0
-          : target.position[1];
 
     set({
       historyPast: [...state.historyPast.slice(-29), state.furniture],
       historyFuture: [],
-      furniture: state.furniture.map((f) =>
-        f.instanceId === instanceId
-          ? {
-              ...f,
-              catalogId: newCatalogId,
-              colorHex: newItem.defaultColor,
-              position: [clamped.x, nextY, clamped.z],
-              roomId: inferRoomFromPosition(clamped.x, clamped.z),
-            }
-          : f
-      ),
+      furniture: state.furniture.map((f) => (f.instanceId === instanceId ? swapped : f)),
     });
   },
 
@@ -1704,14 +1424,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     const snappedX = snap > 0 ? Math.round(nextPos[0] / snap) * snap : nextPos[0];
     const snappedZ = snap > 0 ? Math.round(nextPos[2] / snap) * snap : nextPos[2];
 
-    const clamped = clampFurniturePosition(
-      snappedX,
-      snappedZ,
-      item.dimensions.width,
-      item.dimensions.depth,
-      target.rotationY,
-      item.category === 'rug'
-    );
+    const moved = place({ ...target, position: [snappedX, nextPos[1], snappedZ] }, item);
 
     set({
       ...(commitHistory
@@ -1721,13 +1434,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
           }
         : {}),
       furniture: state.furniture.map((f) =>
-        f.instanceId === instanceId
-          ? {
-              ...f,
-              position: [clamped.x, nextPos[1], clamped.z],
-              roomId: inferRoomFromPosition(clamped.x, clamped.z),
-            }
-          : f
+        f.instanceId === instanceId ? moved : f
       ),
     });
   },
@@ -1744,14 +1451,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     const snappedRot =
       snapRad > 0 ? Math.round(nextRotationY / snapRad) * snapRad : nextRotationY;
 
-    const clamped = clampFurniturePosition(
-      target.position[0],
-      target.position[2],
-      item.dimensions.width,
-      item.dimensions.depth,
-      snappedRot,
-      item.category === 'rug'
-    );
+    const rotated = place({ ...target, rotationY: snappedRot }, item);
 
     set({
       ...(commitHistory
@@ -1761,14 +1461,31 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
           }
         : {}),
       furniture: state.furniture.map((f) =>
-        f.instanceId === instanceId
-          ? {
-              ...f,
-              rotationY: snappedRot,
-              position: [clamped.x, target.position[1], clamped.z],
-            }
-          : f
+        f.instanceId === instanceId ? rotated : f
       ),
+    });
+  },
+
+  resizeFurniture: (instanceId, patch, commitHistory = false) => {
+    const state = get();
+    const target = state.furniture.find((f) => f.instanceId === instanceId);
+    if (!target || target.locked) return;
+    const item = state.catalogItems.find((c) => c.id === target.catalogId);
+    if (!item) return;
+
+    const next = patch
+      ? resized(target, item, patch)
+      : { ...resized(target, item, item.dimensions), size: undefined };
+    const resizedInst = { ...next, roomId: inferRoomFromPosition(next.position[0], next.position[2]) };
+
+    set({
+      ...(commitHistory
+        ? {
+            historyPast: [...state.historyPast.slice(-29), state.furniture],
+            historyFuture: [],
+          }
+        : {}),
+      furniture: state.furniture.map((f) => (f.instanceId === instanceId ? resizedInst : f)),
     });
   },
 
@@ -1810,7 +1527,6 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     const previous = state.historyPast[state.historyPast.length - 1];
     set({
       furniture: previous,
-      helperVariant: helperVariantOf(previous, state.helperVariant),
       historyPast: state.historyPast.slice(0, -1),
       historyFuture: [state.furniture, ...state.historyFuture.slice(0, 29)],
     });
@@ -1822,7 +1538,6 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     const next = state.historyFuture[0];
     set({
       furniture: next,
-      helperVariant: helperVariantOf(next, state.helperVariant),
       historyPast: [...state.historyPast, state.furniture],
       historyFuture: state.historyFuture.slice(1),
     });
@@ -1834,7 +1549,6 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
       historyPast: [...state.historyPast.slice(-29), state.furniture],
       historyFuture: [],
       furniture: INITIAL_FURNITURE,
-      helperVariant: 'optionA',
       selectedFurnitureId: null,
     });
   },

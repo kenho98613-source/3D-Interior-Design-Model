@@ -1,419 +1,288 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Html, Line } from '@react-three/drei';
-import { useFrame, useThree } from '@react-three/fiber';
-import * as THREE from 'three';
+import { useThree } from '@react-three/fiber';
 import { useModelStore } from '../../store/useModelStore';
 import type { MeasurementItem, Vec3Tuple } from '../../types/model';
+import { answerMm, deltaText, formatHkFeetInches, formatMm } from './format';
+import { pickPoint, type Pick, type SnapKind } from './snapping';
 
-const MEASURE_FLOOR_Y = 0.015;
-const MEASURE_FLOOR_PLANE = new THREE.Plane(
-  new THREE.Vector3(0, 1, 0),
-  -MEASURE_FLOOR_Y
-);
 const TAP_MAX_PX = 6;
-const SNAP_STEP_M = 0.005; // 5 mm architectural precision
+const TOUCH_TAP_MAX_PX = 12;
+const MOUSE_TOLERANCE_PX = 14;
+const TOUCH_TOLERANCE_PX = 26;
+/** Shorter than this is a double tap on the same spot, not a measurement */
+const MIN_LENGTH_M = 0.001;
+const COMMAND_TIMEOUT_MS = 1200;
 
-const FLAT_PICK_BOUNDS = {
-  minX: -1.1,
-  maxX: 6.8,
-  minZ: -1.8,
-  maxZ: 5.2,
+const SNAP_LABEL: Record<SnapKind, string> = {
+  endpoint: '端點',
+  intersection: '交點',
+  midpoint: '中點',
+  quadrant: '象限點',
+  perpendicular: '垂直點',
+  nearest: '最近點',
 };
 
-function snap5mm(v: number): number {
-  return Math.round(v / SNAP_STEP_M) * SNAP_STEP_M;
-}
+/** The marker shapes that AutoCAD uses for the same snaps */
+const SNAP_PATH: Record<SnapKind, string> = {
+  endpoint: 'M4 4H20V20H4Z',
+  intersection: 'M4 4L20 20M20 4L4 20',
+  midpoint: 'M12 4L21 19H3Z',
+  quadrant: 'M12 3L21 12L12 21L3 12Z',
+  perpendicular: 'M4 3V20H21M4 12H12V20',
+  nearest: 'M4 4H20L4 20H20Z',
+};
+
+const SNAP_COLOR = '#0B7A3B';
+const LINE_COLOR = '#B8481F';
+
+const noRaycast = () => null;
+
+/** Line that stays visible through walls and furniture */
+const OverlayLine: React.FC<{ points: Vec3Tuple[]; dashed?: boolean; width?: number }> = ({
+  points,
+  dashed = false,
+  width = 2.5,
+}) => (
+  <Line
+    points={points}
+    color={LINE_COLOR}
+    lineWidth={width}
+    dashed={dashed}
+    dashSize={0.06}
+    gapSize={0.04}
+    depthTest={false}
+    transparent
+    renderOrder={999}
+    raycast={noRaycast}
+  />
+);
+
+/** Fixed-size cross on the exact measured point */
+const PointMarker: React.FC<{ position: Vec3Tuple }> = ({ position }) => (
+  <Html position={position} center zIndexRange={[9, 0]} style={{ pointerEvents: 'none' }}>
+    <svg width="18" height="18" viewBox="0 0 18 18" className="block" aria-hidden="true">
+      <path d="M9 1V17M1 9H17" stroke="#FFFFFF" strokeWidth="4" />
+      <path d="M9 1V17M1 9H17" stroke={LINE_COLOR} strokeWidth="1.8" />
+      <circle cx="9" cy="9" r="3" fill="#FFFFFF" stroke={LINE_COLOR} strokeWidth="1.6" />
+    </svg>
+  </Html>
+);
+
+const SnapMarker: React.FC<{ pick: Pick }> = ({ pick }) =>
+  pick.snap === null ? (
+    <PointMarker position={pick.point} />
+  ) : (
+    <Html position={pick.point} center zIndexRange={[12, 0]} style={{ pointerEvents: 'none' }}>
+      <div className="relative" data-snap={pick.snap}>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="block" aria-hidden="true">
+          <path d={SNAP_PATH[pick.snap]} stroke="#FFFFFF" strokeWidth="5" strokeLinejoin="round" />
+          <path d={SNAP_PATH[pick.snap]} stroke={SNAP_COLOR} strokeWidth="2.4" strokeLinejoin="round" />
+        </svg>
+        <span
+          className="absolute bottom-6 left-5 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold text-white"
+          style={{ backgroundColor: SNAP_COLOR }}
+        >
+          {SNAP_LABEL[pick.snap]}
+        </span>
+      </div>
+    </Html>
+  );
 
 /**
- * Formats millimeters into Hong Kong imperial feet & inches, e.g. `7'1.7"` or `9.8"`.
+ * The dimension line between two points. On plan the length is horizontal, so it is
+ * drawn level, with a dashed upright to a second point at another height.
  */
-export function formatHkFeetInches(mm: number): string {
-  const totalInches = Math.max(0, mm) / 25.4;
-  let feet = Math.floor(totalInches / 12);
-  let inches = totalInches - feet * 12;
-  if (Number(inches.toFixed(1)) >= 12) {
-    feet += 1;
-    inches = 0;
+const DimensionLine: React.FC<{ start: Vec3Tuple; end: Vec3Tuple; planar: boolean }> = ({
+  start,
+  end,
+  planar,
+}) => {
+  const differentHeight = Math.abs(end[1] - start[1]) > 0.005;
+  const elbow: Vec3Tuple = [end[0], start[1], end[2]];
+  if (!differentHeight) return <OverlayLine points={[start, end]} />;
+  if (planar) {
+    return (
+      <>
+        <OverlayLine points={[start, elbow]} />
+        <OverlayLine points={[elbow, end]} dashed width={1.4} />
+      </>
+    );
   }
-  const inStr = inches.toFixed(1);
-  return feet > 0 ? `${feet}'${inStr}"` : `${inStr}"`;
-}
-
-export function formatMeasureDistance(mm: number): string {
-  const rounded = Math.round(mm);
-  return `${rounded.toLocaleString('en-US')} mm · ${formatHkFeetInches(rounded)}`;
-}
-
-function isInsideIgnoredSubtree(obj: THREE.Object3D): boolean {
-  let cur: THREE.Object3D | null = obj;
-  while (cur) {
-    if (
-      cur.name === 'measure-tool-3d' ||
-      cur.name === 'furniture-selection-gizmo'
-    ) {
-      return true;
-    }
-    if (!cur.visible) return true;
-    cur = cur.parent;
-  }
-  return false;
-}
-
-function computePerpTick(
-  a: Vec3Tuple,
-  b: Vec3Tuple,
-  halfLen = 0.055
-): [Vec3Tuple, Vec3Tuple] {
-  const dx = b[0] - a[0];
-  const dz = b[2] - a[2];
-  const horiz = Math.hypot(dx, dz);
-  let px = 1;
-  let pz = 0;
-  if (horiz > 1e-4) {
-    px = -dz / horiz;
-    pz = dx / horiz;
-  }
-  return [
-    [a[0] - px * halfLen, a[1], a[2] - pz * halfLen],
-    [a[0] + px * halfLen, a[1], a[2] + pz * halfLen],
-  ];
-}
-
-const MeasurePin: React.FC<{
-  position: Vec3Tuple;
-  color?: string;
-  radius?: number;
-}> = ({ position, color = '#B86B35', radius = 0.026 }) => (
-  <group position={position}>
-    <mesh raycast={() => null}>
-      <sphereGeometry args={[radius, 14, 12]} />
-      <meshBasicMaterial color={color} />
-    </mesh>
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} raycast={() => null}>
-      <ringGeometry args={[radius * 1.15, radius * 1.75, 24]} />
-      <meshBasicMaterial
-        color="#FAF7F2"
-        transparent
-        opacity={0.92}
-        side={THREE.DoubleSide}
-        depthWrite={false}
-      />
-    </mesh>
-  </group>
-);
-
-const PulsingStartPin: React.FC<{ position: Vec3Tuple }> = ({ position }) => {
-  const pulseRef = useRef<THREE.Mesh>(null);
-
-  useFrame(({ clock }) => {
-    if (!pulseRef.current) return;
-    const t = (clock.getElapsedTime() * 1.9) % 1;
-    const s = 1 + t * 1.35;
-    pulseRef.current.scale.set(s, s, 1);
-    const mat = pulseRef.current.material as THREE.MeshBasicMaterial;
-    mat.opacity = (1 - t) * 0.72;
-  });
-
   return (
-    <group position={position}>
-      <MeasurePin position={[0, 0, 0]} color="#B86B35" radius={0.03} />
-      <mesh
-        ref={pulseRef}
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.004, 0]}
-        raycast={() => null}
-      >
-        <ringGeometry args={[0.042, 0.062, 28]} />
-        <meshBasicMaterial
-          color="#D98A4E"
-          transparent
-          opacity={0.7}
-          side={THREE.DoubleSide}
-          depthWrite={false}
-        />
-      </mesh>
-    </group>
+    <>
+      <OverlayLine points={[start, end]} />
+      <OverlayLine points={[start, elbow]} dashed width={1.4} />
+      <OverlayLine points={[elbow, end]} dashed width={1.4} />
+    </>
   );
 };
 
-const CommittedMeasurement: React.FC<{ item: MeasurementItem }> = ({ item }) => {
-  const { start, end, distanceMm, verticalMm } = item;
+const middleOf = (start: Vec3Tuple, end: Vec3Tuple, planar: boolean): Vec3Tuple => [
+  (start[0] + end[0]) / 2,
+  planar ? start[1] : (start[1] + end[1]) / 2,
+  (start[2] + end[2]) / 2,
+];
 
-  const midpoint = useMemo<Vec3Tuple>(
-    () => [
-      (start[0] + end[0]) * 0.5,
-      (start[1] + end[1]) * 0.5 + 0.055,
-      (start[2] + end[2]) * 0.5,
-    ],
-    [start, end]
-  );
-
-  const startTick = useMemo(() => computePerpTick(start, end, 0.055), [start, end]);
-  const endTick = useMemo(() => computePerpTick(end, start, 0.055), [start, end]);
-  const showVerticalLegs = verticalMm > 15;
-  const cornerPt = useMemo<Vec3Tuple>(
-    () => [end[0], start[1], end[2]],
-    [start, end]
-  );
-
+const CommittedMeasurement: React.FC<{ item: MeasurementItem; no: number }> = ({ item, no }) => {
+  const { start, end, planar } = item;
   return (
     <group name={`measurement-${item.id}`}>
-      {/* Primary architectural dimension line */}
-      <Line
-        points={[start, end]}
-        color="#B86B35"
-        lineWidth={2.5}
-        raycast={() => null}
-      />
-
-      {/* Perpendicular CAD end ticks */}
-      <Line points={startTick} color="#B86B35" lineWidth={1.8} raycast={() => null} />
-      <Line points={endTick} color="#B86B35" lineWidth={1.8} raycast={() => null} />
-
-      {/* Optional 3D vertical/horizontal projection guide legs when measuring height */}
-      {showVerticalLegs && (
-        <>
-          <Line
-            points={[start, cornerPt]}
-            color="#C99668"
-            lineWidth={1.3}
-            dashed
-            dashSize={0.05}
-            gapSize={0.04}
-            raycast={() => null}
-          />
-          <Line
-            points={[cornerPt, end]}
-            color="#C99668"
-            lineWidth={1.3}
-            dashed
-            dashSize={0.05}
-            gapSize={0.04}
-            raycast={() => null}
-          />
-        </>
-      )}
-
-      {/* Start & End Pins */}
-      <MeasurePin position={start} />
-      <MeasurePin position={end} />
-
-      {/* Non-blocking Midpoint Dimension Pill */}
+      <DimensionLine start={start} end={end} planar={planar} />
+      <PointMarker position={start} />
+      <PointMarker position={end} />
       <Html
-        position={midpoint}
+        position={middleOf(start, end, planar)}
         center
         zIndexRange={[10, 0]}
         style={{ pointerEvents: 'none' }}
       >
-        <div className="flex items-center gap-1 whitespace-nowrap rounded-full border border-[#D4A476]/85 bg-[#FAF7F2]/94 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#5C3418] shadow-sm backdrop-blur-md">
-          <span>{formatMeasureDistance(distanceMm)}</span>
-          {showVerticalLegs && (
-            <span className="rounded bg-[#F2E3D2] px-1 py-0.2 text-[10px] font-medium text-[#8C4D1E]">
-              ΔH {Math.round(verticalMm)}mm
-            </span>
-          )}
+        <div className="flex items-center gap-1 whitespace-nowrap rounded-full border border-[#D4A476] bg-[#FAF7F2] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#5C3418] shadow-sm">
+          <span className="text-[#9E5220]">#{no}</span>
+          <span>{formatMm(answerMm(item))} mm</span>
         </div>
       </Html>
     </group>
   );
 };
 
+/** Live answer next to the pointer while the second point is being chosen */
+const LiveReadout: React.FC<{ start: Vec3Tuple; end: Vec3Tuple; planar: boolean }> = ({
+  start,
+  end,
+  planar,
+}) => {
+  const dy = planar ? 0 : end[1] - start[1];
+  const mm = Math.hypot(end[0] - start[0], dy, end[2] - start[2]) * 1000;
+  return (
+    <Html position={end} zIndexRange={[13, 0]} style={{ pointerEvents: 'none' }}>
+      <div
+        data-measure-live
+        className="ml-4 mt-4 w-max rounded-lg border border-[#D98A4E] bg-[#FFF8EE] px-2.5 py-1.5 font-mono text-[#5C3418] shadow-md"
+      >
+        <div className="text-[13px] font-bold">
+          {formatMm(mm)} mm
+          <span className="ml-1.5 text-[11px] font-medium">{formatHkFeetInches(mm)}</span>
+        </div>
+        <div className="text-[10.5px]">{deltaText(start, end, planar)}</div>
+      </div>
+    </Html>
+  );
+};
+
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable);
+
 /**
- * Interactive 3D & 2D Two-Point Measurement / Ruler Tool (`度尺功能`)
- * - Distinguishes clean taps (<= 6px, single pointer) from orbit drags & 2-finger pinch-zoom
- * - Supports horizontal floor/plan measuring and 3D spatial measuring (including height ΔH)
- * - Keeps saved dimension lines visible even after exiting Measure Mode
+ * Two-point measuring that works like AutoCAD's DI command, in 2D, 3D and first person:
+ * - snaps to corners, midpoints, intersections, perpendiculars and edges (F3 turns it off)
+ * - F8 or holding Shift keeps the line straight along one axis
+ * - typing DI starts it, Esc drops the first point, a second Esc ends it
+ * Taps are told apart from orbit drags and pinches, and saved lines stay after leaving the mode.
  */
 export const MeasureTool3D: React.FC = () => {
   const { camera, gl, scene } = useThree();
-
   const measureMode = useModelStore((s) => s.measureMode);
-  const measureVerticalEnabled = useModelStore((s) => s.measureVerticalEnabled);
+  const planar = useModelStore((s) => !s.measureVerticalEnabled);
+  const osnap = useModelStore((s) => s.measureSnapEnabled);
+  const ortho = useModelStore((s) => s.measureOrthoEnabled);
   const measurements = useModelStore((s) => s.measurements);
-  const pendingMeasureStart = useModelStore((s) => s.pendingMeasureStart);
+  const start = useModelStore((s) => s.pendingMeasureStart);
 
-  const [hoverPoint, setHoverPoint] = useState<Vec3Tuple | null>(null);
+  const [hover, setHover] = useState<Pick | null>(null);
+  /** Runs the last pointer position again after a setting or Shift changed */
+  const refreshRef = useRef<() => void>(() => {});
 
-  const raycasterRef = useRef(new THREE.Raycaster());
-  const ndcRef = useRef(new THREE.Vector2());
-  const floorHitRef = useRef(new THREE.Vector3());
-
-  // Clear hover reticle whenever measureMode turns off
-  useEffect(() => {
-    if (!measureMode) {
-      setHoverPoint(null);
-    }
-  }, [measureMode]);
-
-  const pickPointFromClient = useCallback(
-    (clientX: number, clientY: number, allow3DVertical: boolean): Vec3Tuple | null => {
-      const rect = gl.domElement.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return null;
-
-      ndcRef.current.set(
-        ((clientX - rect.left) / rect.width) * 2 - 1,
-        -((clientY - rect.top) / rect.height) * 2 + 1
-      );
-      raycasterRef.current.setFromCamera(ndcRef.current, camera);
-
-      if (allow3DVertical) {
-        const hits = raycasterRef.current.intersectObjects(scene.children, true);
-        for (const hit of hits) {
-          const obj = hit.object;
-          if (!(obj instanceof THREE.Mesh)) continue;
-          if (isInsideIgnoredSubtree(obj)) continue;
-          // Skip invisible hit volumes / shadow catchers
-          const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-          if (mat && 'opacity' in mat && mat.transparent && (mat as THREE.Material).opacity < 0.05) {
-            continue;
-          }
-          const p = hit.point;
-          if (
-            p.x >= FLAT_PICK_BOUNDS.minX &&
-            p.x <= FLAT_PICK_BOUNDS.maxX &&
-            p.z >= FLAT_PICK_BOUNDS.minZ &&
-            p.z <= FLAT_PICK_BOUNDS.maxZ &&
-            p.y >= -0.05 &&
-            p.y <= 3.0
-          ) {
-            return [
-              snap5mm(p.x),
-              Math.max(MEASURE_FLOOR_Y, snap5mm(p.y)),
-              snap5mm(p.z),
-            ];
-          }
-        }
-      }
-
-      // Horizontal floor plane intersection (primary for plan/floor mode, fallback for 3D)
-      const hitFloor = raycasterRef.current.ray.intersectPlane(
-        MEASURE_FLOOR_PLANE,
-        floorHitRef.current
-      );
-      if (!hitFloor) return null;
-      if (
-        hitFloor.x < FLAT_PICK_BOUNDS.minX ||
-        hitFloor.x > FLAT_PICK_BOUNDS.maxX ||
-        hitFloor.z < FLAT_PICK_BOUNDS.minZ ||
-        hitFloor.z > FLAT_PICK_BOUNDS.maxZ
-      ) {
-        return null;
-      }
-
-      return [snap5mm(hitFloor.x), MEASURE_FLOOR_Y, snap5mm(hitFloor.z)];
-    },
-    [camera, gl, scene]
-  );
-
-  // Attach non-blocking canvas pointer listeners while measureMode is active
   useEffect(() => {
     if (!measureMode) return;
-
     const dom = gl.domElement;
-    const prevCursor = dom.style.cursor;
+    const previousCursor = dom.style.cursor;
     dom.style.cursor = 'crosshair';
 
-    const activePointers = new Set<number>();
-    let downPointerId: number | null = null;
-    let downX = 0;
-    let downY = 0;
-    let wasMultiTouch = false;
+    const pressed = new Set<number>();
+    let tap: { id: number; x: number; y: number } | null = null;
+    let last: { x: number; y: number; shift: boolean } | null = null;
+    let frame = 0;
+
+    const pick = (x: number, y: number, shift: boolean, touch: boolean) => {
+      const s = useModelStore.getState();
+      return pickPoint({
+        clientX: x,
+        clientY: y,
+        camera,
+        dom,
+        scene,
+        start: s.pendingMeasureStart,
+        planar: !s.measureVerticalEnabled,
+        osnap: s.measureSnapEnabled,
+        ortho: s.measureOrthoEnabled !== shift,
+        tolerancePx: touch ? TOUCH_TOLERANCE_PX : MOUSE_TOLERANCE_PX,
+      });
+    };
+
+    const refresh = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (last) setHover(pick(last.x, last.y, last.shift, false));
+      });
+    };
+    refreshRef.current = refresh;
 
     const onPointerDown = (ev: PointerEvent) => {
-      activePointers.add(ev.pointerId);
-      if (activePointers.size > 1) {
-        wasMultiTouch = true;
-        downPointerId = null;
-        return;
-      }
-      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-      wasMultiTouch = false;
-      downPointerId = ev.pointerId;
-      downX = ev.clientX;
-      downY = ev.clientY;
+      pressed.add(ev.pointerId);
+      const isTap = pressed.size === 1 && (ev.pointerType !== 'mouse' || ev.button === 0);
+      tap = isTap ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY } : null;
     };
 
     const onPointerMove = (ev: PointerEvent) => {
-      // Live preview reticle & dashed line when hovering with mouse/pen (avoid moving during orbit drag)
-      if (activePointers.size > 0) return;
-      const state = useModelStore.getState();
-      if (!state.measureMode) return;
-      const pt = pickPointFromClient(
-        ev.clientX,
-        ev.clientY,
-        state.measureVerticalEnabled
-      );
-      setHoverPoint(pt);
+      // No preview while orbiting; a finger has no hover
+      if (pressed.size > 0 || ev.pointerType === 'touch') return;
+      last = { x: ev.clientX, y: ev.clientY, shift: ev.shiftKey };
+      refresh();
     };
 
     const onPointerUp = (ev: PointerEvent) => {
-      activePointers.delete(ev.pointerId);
+      pressed.delete(ev.pointerId);
+      const started = tap;
+      if (pressed.size === 0) tap = null;
+      if (!started || started.id !== ev.pointerId || pressed.size > 0) return;
+      const touch = ev.pointerType === 'touch';
+      const moved = Math.hypot(ev.clientX - started.x, ev.clientY - started.y);
+      if (moved > (touch ? TOUCH_TAP_MAX_PX : TAP_MAX_PX)) return;
 
-      const isTrackedTap =
-        !wasMultiTouch &&
-        activePointers.size === 0 &&
-        downPointerId === ev.pointerId &&
-        (ev.pointerType !== 'mouse' || ev.button === 0) &&
-        Math.hypot(ev.clientX - downX, ev.clientY - downY) <= TAP_MAX_PX;
-
-      if (activePointers.size === 0) {
-        downPointerId = null;
-        wasMultiTouch = false;
-      }
-
-      if (!isTrackedTap) return;
-
+      const result = pick(ev.clientX, ev.clientY, ev.shiftKey, touch);
+      if (!result) return;
       const state = useModelStore.getState();
-      if (!state.measureMode) return;
-
-      const pt = pickPointFromClient(
-        ev.clientX,
-        ev.clientY,
-        state.measureVerticalEnabled
-      );
-      if (!pt) return;
-
-      if (!state.pendingMeasureStart) {
-        state.setPendingMeasureStart(pt);
-        setHoverPoint(pt);
-      } else {
-        const start = state.pendingMeasureStart;
-        const dist = Math.hypot(
-          pt[0] - start[0],
-          pt[1] - start[1],
-          pt[2] - start[2]
-        );
-        // Ignore accidental double-tap on the exact same spot (< 10 mm)
-        if (dist < 0.01) return;
-        state.addMeasurement(start, pt);
-        setHoverPoint(null);
+      const first = state.pendingMeasureStart;
+      if (!first) {
+        state.setPendingMeasureStart(result.point);
+        setHover(result);
+        return;
       }
+      const onPlan = !state.measureVerticalEnabled;
+      const [x, y, z] = result.point.map((v, i) => v - first[i]);
+      if (Math.hypot(x, onPlan ? 0 : y, z) < MIN_LENGTH_M) return;
+      state.addMeasurement(first, result.point, onPlan);
+      setHover(touch ? null : result);
     };
 
     const onPointerCancel = (ev: PointerEvent) => {
-      activePointers.delete(ev.pointerId);
-      if (activePointers.size === 0) {
-        downPointerId = null;
-        wasMultiTouch = false;
-      }
+      pressed.delete(ev.pointerId);
+      tap = null;
     };
 
-    const onPointerLeave = () => {
-      setHoverPoint(null);
+    const onPointerLeave = (ev: PointerEvent) => {
+      if (ev.pointerType === 'touch') return; // lifting a finger; keep showing what it snapped to
+      cancelAnimationFrame(frame);
+      last = null;
+      setHover(null);
     };
 
-    const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Escape') return;
-      const state = useModelStore.getState();
-      if (!state.measureMode) return;
-      if (state.pendingMeasureStart) {
-        ev.preventDefault();
-        state.setPendingMeasureStart(null);
-        setHoverPoint(null);
-      } else {
-        ev.preventDefault();
-        state.setMeasureMode(false);
-      }
+    const onShift = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Shift' || !last) return;
+      last.shift = ev.type === 'keydown';
+      refresh();
     };
 
     dom.addEventListener('pointerdown', onPointerDown);
@@ -421,90 +290,78 @@ export const MeasureTool3D: React.FC = () => {
     dom.addEventListener('pointerup', onPointerUp);
     dom.addEventListener('pointercancel', onPointerCancel);
     dom.addEventListener('pointerleave', onPointerLeave);
-    window.addEventListener('keydown', onKeyDown);
-
+    window.addEventListener('keydown', onShift);
+    window.addEventListener('keyup', onShift);
     return () => {
-      dom.style.cursor = prevCursor;
+      cancelAnimationFrame(frame);
+      refreshRef.current = () => {};
+      setHover(null);
+      dom.style.cursor = previousCursor;
       dom.removeEventListener('pointerdown', onPointerDown);
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerup', onPointerUp);
       dom.removeEventListener('pointercancel', onPointerCancel);
       dom.removeEventListener('pointerleave', onPointerLeave);
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onShift);
+      window.removeEventListener('keyup', onShift);
     };
-  }, [measureMode, gl, pickPointFromClient]);
+  }, [measureMode, camera, gl, scene]);
 
-  // Compute live preview distance metrics
-  const previewMetrics = useMemo(() => {
-    if (!measureMode || !pendingMeasureStart || !hoverPoint) return null;
-    const dx = hoverPoint[0] - pendingMeasureStart[0];
-    const dy = hoverPoint[1] - pendingMeasureStart[1];
-    const dz = hoverPoint[2] - pendingMeasureStart[2];
-    const distM = Math.hypot(dx, dy, dz);
-    if (distM < 0.01) return null;
-    const distanceMm = Math.round(distM * 1000);
-    const verticalMm = Math.round(Math.abs(dy) * 1000);
-    const mid: Vec3Tuple = [
-      (pendingMeasureStart[0] + hoverPoint[0]) * 0.5,
-      (pendingMeasureStart[1] + hoverPoint[1]) * 0.5 + 0.06,
-      (pendingMeasureStart[2] + hoverPoint[2]) * 0.5,
-    ];
-    return { distanceMm, verticalMm, mid };
-  }, [measureMode, pendingMeasureStart, hoverPoint]);
+  useEffect(() => refreshRef.current(), [planar, osnap, ortho]);
 
-  if (!measureMode && measurements.length === 0) {
-    return null;
-  }
+  useEffect(() => {
+    let dTypedAt = -Infinity;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (isTyping(ev.target) || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const state = useModelStore.getState();
+      const key = ev.key.toLowerCase();
+
+      if (!state.measureMode) {
+        // D walks sideways in first person, so the command is only typed in 2D and 3D
+        if (state.cameraMode === 'fp') return;
+        if (key === 'i' && ev.timeStamp - dTypedAt < COMMAND_TIMEOUT_MS) state.setMeasureMode(true);
+        dTypedAt = key === 'd' ? ev.timeStamp : -Infinity;
+        return;
+      }
+      if (key === 'escape') {
+        if (state.pendingMeasureStart) state.setPendingMeasureStart(null);
+        else state.setMeasureMode(false);
+      } else if (key === 'f3') {
+        state.setMeasureSnapEnabled(!state.measureSnapEnabled);
+      } else if (key === 'f8') {
+        state.setMeasureOrthoEnabled(!state.measureOrthoEnabled);
+      } else {
+        return;
+      }
+      ev.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const showLive = useMemo(
+    () =>
+      measureMode &&
+      start !== null &&
+      hover !== null &&
+      hover.point.some((v, i) => Math.abs(v - start[i]) > MIN_LENGTH_M),
+    [measureMode, start, hover]
+  );
+
+  if (!measureMode && measurements.length === 0) return null;
 
   return (
     <group name="measure-tool-3d">
-      {/* Committed Measurement Lines (remain visible even after exiting Measure Mode) */}
-      {measurements.map((m) => (
-        <CommittedMeasurement key={m.id} item={m} />
+      {measurements.map((m, i) => (
+        <CommittedMeasurement key={m.id} item={m} no={i + 1} />
       ))}
-
-      {/* Active Pending Start Pin */}
-      {measureMode && pendingMeasureStart && (
-        <PulsingStartPin position={pendingMeasureStart} />
-      )}
-
-      {/* Subtle Hover Aim Reticle before first point or while aiming second point */}
-      {measureMode && hoverPoint && (
-        <MeasurePin
-          position={hoverPoint}
-          color={measureVerticalEnabled ? '#C87234' : '#D98A4E'}
-          radius={0.02}
-        />
-      )}
-
-      {/* Live Dashed Preview Line + Live Distance Pill */}
-      {measureMode && pendingMeasureStart && hoverPoint && previewMetrics && (
-        <group name="measure-live-preview">
-          <Line
-            points={[pendingMeasureStart, hoverPoint]}
-            color="#D98A4E"
-            lineWidth={2}
-            dashed
-            dashSize={0.08}
-            gapSize={0.05}
-            raycast={() => null}
-          />
-          <Html
-            position={previewMetrics.mid}
-            center
-            zIndexRange={[11, 0]}
-            style={{ pointerEvents: 'none' }}
-          >
-            <div className="flex items-center gap-1 whitespace-nowrap rounded-full border border-[#D98A4E]/90 bg-[#FFF8EE]/95 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#7A3B14] shadow-sm backdrop-blur-md">
-              <span>{formatMeasureDistance(previewMetrics.distanceMm)}</span>
-              {previewMetrics.verticalMm > 15 && (
-                <span className="rounded bg-[#F5E0C7] px-1 text-[10px] font-medium">
-                  ΔH {previewMetrics.verticalMm}mm
-                </span>
-              )}
-            </div>
-          </Html>
-        </group>
+      {measureMode && start && <PointMarker position={start} />}
+      {measureMode && hover && <SnapMarker pick={hover} />}
+      {showLive && start && hover && (
+        <>
+          <DimensionLine start={start} end={hover.point} planar={planar} />
+          <LiveReadout start={start} end={hover.point} planar={planar} />
+        </>
       )}
     </group>
   );

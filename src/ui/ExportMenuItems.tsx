@@ -37,7 +37,6 @@ export const ExportMenuItems: React.FC<ExportMenuItemsProps> = ({ onDone }) => {
       const svg = buildFloorPlanSvg({
         plan: FRAMING_PLAN,
         lines: currentLines(),
-        helperVariant: useModelStore.getState().helperVariant,
         tvMillwork: TV_WALL_MILLWORK,
         dateLabel: date,
       });

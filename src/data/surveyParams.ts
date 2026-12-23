@@ -9,9 +9,9 @@ import type { FramingPlanSpec, WallSegment, WindowOpening } from '../types/model
 
 type WindowId = 'W1' | 'W2' | 'W3' | 'W4' | 'W5';
 
-/** Design.md §3.2: Option B is not feasible once the beam is deeper than 300 mm */
+/** Design.md §3.2: The loft bed is not feasible once the beam is deeper than 300 mm */
 export const LOFT_MAX_BEAM_DROP_M = 0.3;
-/** Design.md §3.2: lower end of the 950–990 mm seated headroom Option B was designed for */
+/** Design.md §3.2: lower end of the 950–990 mm seated headroom the loft bed was designed for */
 export const LOFT_MIN_HEADROOM_M = 0.95;
 
 const MIN_GLAZING_HEIGHT_M = 0.3;
@@ -167,24 +167,24 @@ export function resolveSurvey(raw: FramingPlanSpec): {
       (b) => b.minX < room.maxX && b.maxX > room.minX && b.minZ < room.maxZ && b.maxZ > room.minZ
     );
   const loftDrop = overLoft ? beamDropM : 0;
-  const { lowerPantryHeightM, deckThicknessM } = raw.helperRoom.optionB;
-  const headroomM = raw.netCeilingHeightM - lowerPantryHeightM - deckThicknessM - loftDrop;
+  const { underDeckHeightM, deckThicknessM } = raw.helperRoom.loft;
+  const headroomM = raw.netCeilingHeightM - underDeckHeightM - deckThicknessM - loftDrop;
   const basis = dropBeams.verified ? '實測' : '估算';
 
   let status: LoftStatus;
   let messageZh: string;
   if (loftDrop > LOFT_MAX_BEAM_DROP_M) {
     status = 'infeasible';
-    messageZh = `方案 B 不可行：${basis}橫樑深 ${toMm(loftDrop)} mm，超過 ${toMm(LOFT_MAX_BEAM_DROP_M)} mm 上限，上層淨高只剩 ${toMm(headroomM)} mm。建議採用方案 A。`;
+    messageZh = `閣樓床不可行：${basis}橫樑深 ${toMm(loftDrop)} mm，超過 ${toMm(LOFT_MAX_BEAM_DROP_M)} mm 上限，上層淨高只剩 ${toMm(headroomM)} mm，請改用地面單人床。`;
   } else if (headroomM < LOFT_MIN_HEADROOM_M) {
     status = 'reduced';
-    messageZh = `方案 B 淨高不足：${basis}橫樑深 ${toMm(loftDrop)} mm，樑下上層淨高 ${toMm(headroomM)} mm，低於設計所需的 ${toMm(LOFT_MIN_HEADROOM_M)} mm。`;
+    messageZh = `閣樓床淨高不足：${basis}橫樑深 ${toMm(loftDrop)} mm，樑下上層淨高 ${toMm(headroomM)} mm，低於設計所需的 ${toMm(LOFT_MIN_HEADROOM_M)} mm。`;
   } else if (!dropBeams.verified || !depthValid) {
     status = 'unverified';
-    messageZh = `方案 B 上層淨高估算為 ${toMm(headroomM)} mm，橫樑深度未核實，訂造前必須實測。`;
+    messageZh = `閣樓床上層淨高估算為 ${toMm(headroomM)} mm，橫樑深度未核實，訂造前必須實測。`;
   } else {
     status = 'ok';
-    messageZh = `方案 B 上層淨高 ${toMm(headroomM)} mm，符合設計要求。`;
+    messageZh = `閣樓床上層淨高 ${toMm(headroomM)} mm，符合設計要求。`;
   }
 
   return {

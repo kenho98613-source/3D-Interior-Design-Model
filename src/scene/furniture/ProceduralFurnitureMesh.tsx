@@ -127,6 +127,22 @@ const ProceduralModelCore: React.FC<{
     };
   }, [objectGroup]);
 
+  // Seen from above, a cabinet by the ceiling must not hide the bed or desk under it
+  const seeThrough = useModelStore((s) => s.cameraMode === '2d') && item.mount === 'ceiling';
+  useEffect(() => {
+    objectGroup.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      for (const mat of [node.material].flat() as THREE.Material[]) {
+        mat.userData.solid ??= { transparent: mat.transparent, opacity: mat.opacity };
+        const { transparent, opacity } = mat.userData.solid;
+        mat.transparent = seeThrough || transparent;
+        mat.opacity = seeThrough ? opacity * 0.35 : opacity;
+        mat.depthWrite = !seeThrough;
+        mat.needsUpdate = true;
+      }
+    });
+  }, [objectGroup, seeThrough]);
+
   const isWarmLamp =
     item.category === 'lighting' || item.generatorKey === 'lamp_floor_pleated';
   const lampIntensity =
