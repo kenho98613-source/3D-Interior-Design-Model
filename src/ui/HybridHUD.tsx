@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Armchair,
+  Blend,
   Bath,
   BedDouble,
   BedSingle,
@@ -38,6 +39,7 @@ import {
   cameraPoseRef,
   FRAMING_PLAN,
   useModelStore,
+  usePlan,
 } from '../store/useModelStore';
 import type {
   CameraMode,
@@ -127,6 +129,8 @@ export const HybridHUD: React.FC = () => {
   const setLightingPreset = useModelStore((s) => s.setLightingPreset);
   const toggleLockOverlay = useModelStore((s) => s.toggleLockOverlay);
   const toggleCutawayWalls = useModelStore((s) => s.toggleCutawayWalls);
+  const translucentWalls = useModelStore((s) => s.translucentWalls);
+  const toggleTranslucentWalls = useModelStore((s) => s.toggleTranslucentWalls);
   const setLockOrbitOrigin = useModelStore((s) => s.setLockOrbitOrigin);
   const setMeasureMode = useModelStore((s) => s.setMeasureMode);
   const clearLockedNotice = useModelStore((s) => s.clearLockedNotice);
@@ -266,10 +270,11 @@ export const HybridHUD: React.FC = () => {
     return () => cancelAnimationFrame(rafId);
   }, []);
 
+  const plan = usePlan();
   const activeRoomNameZh = useMemo(() => {
-    const found = FRAMING_PLAN.rooms.find((r) => r.id === activeRoom);
+    const found = plan.rooms.find((r) => r.id === activeRoom);
     return found?.nameZh ?? '中央客飯廳';
-  }, [activeRoom]);
+  }, [activeRoom, plan]);
 
   const handleRoomTeleport = (roomId: RoomId) => {
     requestTeleport({ roomId });
@@ -329,7 +334,7 @@ export const HybridHUD: React.FC = () => {
     if (!res.ok) {
       showToast(res.error, 'err');
     } else if (res.skippedCount > 0) {
-      showToast(`已匯入佈局，但有 ${res.skippedCount} 件傢俬無法讀取`, 'err');
+      showToast(`已匯入佈局，但有 ${res.skippedCount} 件傢俬或間隔無法讀取`, 'err');
     } else {
       showToast('已成功匯入佈局設定');
     }
@@ -531,6 +536,25 @@ export const HybridHUD: React.FC = () => {
               >
                 <Eye className="h-3 w-3 text-cream-caramel" />
                 <span>剖面牆</span>
+              </button>
+            )}
+
+            {/* See-through walls, to place furniture behind them */}
+            {cameraMode !== '2d' && (
+              <button
+                type="button"
+                onClick={toggleTranslucentWalls}
+                aria-pressed={translucentWalls}
+                style={{ touchAction: 'manipulation' }}
+                title="將所有牆身變成半透明，可以直接揀選牆後面的傢俬"
+                className={`flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium transition sm:px-2.5 ${
+                  translucentWalls
+                    ? 'bg-cream-oak/35 text-cream-espresso ring-1 ring-cream-oak/60'
+                    : 'text-cream-taupe hover:bg-white/60 hover:text-cream-espresso'
+                }`}
+              >
+                <Blend className="h-3 w-3 text-cream-caramel" />
+                <span>半透明牆</span>
               </button>
             )}
 

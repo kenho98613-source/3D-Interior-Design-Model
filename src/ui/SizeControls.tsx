@@ -18,6 +18,7 @@ const AXES: { axis: keyof FurnitureDimensions; label: string }[] = [
 
 const toMm = (metres: number) => Math.round(metres * 1000);
 
+/** A size with a number field and a slider, in mm */
 interface SizeRowProps {
   label: string;
   valueMm: number;
@@ -29,7 +30,7 @@ interface SizeRowProps {
   onGestureEnd: () => void;
 }
 
-const SizeRow: React.FC<SizeRowProps> = ({
+export const SizeRow: React.FC<SizeRowProps> = ({
   label,
   valueMm,
   minMm,

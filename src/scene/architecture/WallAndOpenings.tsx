@@ -3,9 +3,11 @@ import { useFrame } from '@react-three/fiber';
 import { Html, Line } from '@react-three/drei';
 import * as THREE from 'three';
 import { getPlasterFace } from '../../data/surveyParams';
-import { FRAMING_PLAN, SURVEY, useModelStore } from '../../store/useModelStore';
+import { FRAMING_PLAN, SURVEY, useModelStore, usePlan } from '../../store/useModelStore';
 import type { DoorOpening, WallSegment, WindowOpening } from '../../types/model';
-import { useArchitectureTextures } from './materials';
+import { DoorAssembly } from './DoorAssembly';
+import { OpeningPane, PartitionLayer } from './PartitionLayer';
+import { clickIsForFurniture, WallMaterial } from './WallMaterial';
 
 const FLAT_CENTER_X = 3.08;
 const FLAT_CENTER_Z = 1.95;
@@ -37,7 +39,7 @@ function getWallCutawaySide(wallId: string): CutawaySide | null {
     case 'wall_kitchen_west':
       return 'kitchen_west';
     default:
-      // Concrete VBK wet-zone walls & interior partitions stay full height
+      // Concrete VBK wet-zone walls stay full height
       return null;
   }
 }
@@ -232,105 +234,6 @@ const DropBeams: React.FC<{ side: CutawaySide; yOffset: number; translucent: boo
   );
 };
 
-/** Single Bedroom full-height reeded + clear glass folding sliding partition along X = 2.10 */
-const SingleBedroomGlassPartition: React.FC = () => {
-  const textures = useArchitectureTextures();
-  const frameColor = '#D7C7B2';
-  const zMin = 2.085;
-  const zMax = 4.525;
-  const height = 2.52;
-  const x = 2.1;
-  const panelLen = (zMax - 3.1) / 2;
-
-  return (
-    <group name="single-bedroom-glass-partition">
-      <mesh position={[x, 0.006, (zMin + zMax) * 0.5]} receiveShadow>
-        <boxGeometry args={[0.042, 0.012, zMax - zMin]} />
-        <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.45} />
-      </mesh>
-      <mesh position={[x, height - 0.024, (zMin + zMax) * 0.5]} castShadow>
-        <boxGeometry args={[0.052, 0.048, zMax - zMin]} />
-        <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.45} />
-      </mesh>
-      <mesh position={[x, height * 0.5, zMin + 0.025]} castShadow receiveShadow>
-        <boxGeometry args={[0.052, height, 0.05]} />
-        <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.45} />
-      </mesh>
-      <mesh position={[x, height * 0.5, 3.1]} castShadow>
-        <boxGeometry args={[0.046, height, 0.032]} />
-        <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.45} />
-      </mesh>
-      <mesh position={[x, height * 0.5, zMax - 0.018]} castShadow>
-        <boxGeometry args={[0.05, height, 0.036]} />
-        <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.45} />
-      </mesh>
-
-      {[0, 1].map((idx) => {
-        const cz = 3.1 + panelLen * (idx + 0.5);
-        return (
-          <group key={idx} position={[x, 0, cz]}>
-            {idx === 0 && (
-              <mesh position={[0, height * 0.5, panelLen * 0.5]} castShadow>
-                <boxGeometry args={[0.042, height, 0.028]} />
-                <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.45} />
-              </mesh>
-            )}
-            <mesh position={[0, 0.92, 0]}>
-              <boxGeometry args={[0.034, 0.02, panelLen - 0.03]} />
-              <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.45} />
-            </mesh>
-            <mesh position={[0, 0.032, 0]}>
-              <boxGeometry args={[0.036, 0.04, panelLen - 0.02]} />
-              <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.45} />
-            </mesh>
-            <mesh position={[0, height * 0.5, 0]}>
-              <boxGeometry args={[0.012, height - 0.1, panelLen - 0.04]} />
-              <meshPhysicalMaterial
-                color="#FBF7EF"
-                transparent
-                opacity={0.46}
-                roughness={0.18}
-                metalness={0.05}
-                transmission={0.35}
-                bumpMap={textures.reededGlassBump}
-                bumpScale={0.012}
-                alphaMap={textures.reededGlassAlpha}
-                depthWrite={false}
-              />
-            </mesh>
-          </group>
-        );
-      })}
-
-      {/* Folded-open slim glass door leaf parked cleanly alongside Z=3.14 inside Single Bedroom */}
-      <group position={[x - 0.045, 0, 3.16]} rotation={[0, 0.14, 0]}>
-        <mesh position={[0, 1.24, 0]} castShadow>
-          <boxGeometry args={[0.032, 2.44, 0.026]} />
-          <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.45} />
-        </mesh>
-        <mesh position={[0, 1.24, 0.42]} castShadow>
-          <boxGeometry args={[0.032, 2.44, 0.026]} />
-          <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.45} />
-        </mesh>
-        <mesh position={[0, 1.24, 0.21]}>
-          <boxGeometry args={[0.01, 2.38, 0.39]} />
-          <meshPhysicalMaterial
-            color="#FCF9F2"
-            transparent
-            opacity={0.32}
-            roughness={0.12}
-            depthWrite={false}
-          />
-        </mesh>
-        <mesh position={[0.024, 1.05, 0.05]}>
-          <boxGeometry args={[0.014, 0.26, 0.014]} />
-          <meshStandardMaterial color="#8E7B64" roughness={0.3} metalness={0.65} />
-        </mesh>
-      </group>
-    </group>
-  );
-};
-
 /** Aluminum window assembly + exterior daylight glow + AC platforms (positioned in local Y shifted by -yOffset) */
 const WindowAssembly: React.FC<{
   win: WindowOpening;
@@ -365,7 +268,7 @@ const WindowAssembly: React.FC<{
     <group
       name={`window-${win.id}`}
       onClick={(e) => {
-        if (useModelStore.getState().measureMode) return;
+        if (useModelStore.getState().measureMode || clickIsForFurniture(e)) return;
         e.stopPropagation();
         onLockedClick(
           win.id,
@@ -484,15 +387,13 @@ const WindowAssembly: React.FC<{
 const InteriorAndLowerDoors: React.FC<{
   onLockedClick: (id: string, label: string, reason?: string) => void;
 }> = ({ onLockedClick }) => {
-  const textures = useArchitectureTextures();
-
   return (
     <group name="interior-and-lower-doors">
       {/* Main Entrance Door lower stub (Y = 0..CUTAWAY_H) + welcome mat & cozy slippers */}
       <group
         name="door-main-lower"
         onClick={(e) => {
-          if (useModelStore.getState().measureMode) return;
+          if (useModelStore.getState().measureMode || clickIsForFurniture(e)) return;
           e.stopPropagation();
           onLockedClick(
             'DOOR_MAIN',
@@ -528,234 +429,41 @@ const InteriorAndLowerDoors: React.FC<{
         </mesh>
       </group>
 
-      {/* DOOR_KITCHEN: VBK Opening (locked) — Glass Sliding Door (玻璃趟門) when doorStyle === 'glass-sliding' */}
-      {(() => {
-        const kitchenDoor = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_KITCHEN');
-        const isGlassSliding = kitchenDoor?.doorStyle === 'glass-sliding';
-        const frameChampagne = '#CDB79E';
-
-        return (
-          <group
-            name="door-kitchen"
-            onClick={(e) => {
-              if (useModelStore.getState().measureMode) return;
-              e.stopPropagation();
-              onLockedClick(
-                'DOOR_KITCHEN',
-                isGlassSliding
-                  ? '梗廚玻璃趟門（680mm VBK 原位門洞，不可改動結構開孔）'
-                  : '梗廚防火木門（680mm，VBK 原位保留）',
-                '廚房門洞屬 VBK 預製結構固定位置，門葉已升級為省位玻璃趟門，結構開孔維持原位。'
-              );
-            }}
-          >
-            {/* Fixed structural doorway jambs (X = 4.62..5.30, Z = 0.7325) */}
-            <mesh position={[4.96, 2.065, 0.7325]}>
-              <boxGeometry args={[0.72, 0.036, 0.105]} />
-              <meshStandardMaterial color="#E6DDCF" roughness={0.5} />
-            </mesh>
-            <mesh position={[4.615, 1.04, 0.7325]}>
-              <boxGeometry args={[0.032, 2.08, 0.105]} />
-              <meshStandardMaterial color="#E6DDCF" roughness={0.5} />
-            </mesh>
-            <mesh position={[5.305, 1.04, 0.7325]}>
-              <boxGeometry args={[0.032, 2.08, 0.105]} />
-              <meshStandardMaterial color="#E6DDCF" roughness={0.5} />
-            </mesh>
-
-            {isGlassSliding ? (
-              <group name="door-kitchen-glass-sliding">
-                {/* Sleek brushed-champagne overhead sliding track rail on foyer face (Z = 0.79, X = 4.58..6.04) */}
-                <mesh position={[5.31, 2.115, 0.792]} castShadow>
-                  <boxGeometry args={[1.46, 0.044, 0.045]} />
-                  <meshStandardMaterial color={frameChampagne} roughness={0.32} metalness={0.55} />
-                </mesh>
-                {/* Concealed track channel slot */}
-                <mesh position={[5.31, 2.092, 0.792]}>
-                  <boxGeometry args={[1.44, 0.01, 0.016]} />
-                  <meshStandardMaterial color="#595047" roughness={0.5} metalness={0.4} />
-                </mesh>
-
-                {/* Slim champagne aluminum-framed translucent reeded/clear glass door leaf slid cleanly open to right (X = 5.28..5.98) */}
-                <group position={[5.63, 0, 0.796]}>
-                  {/* Top & bottom slim rails */}
-                  <mesh position={[0, 2.065, 0]} castShadow>
-                    <boxGeometry args={[0.7, 0.036, 0.032]} />
-                    <meshStandardMaterial color={frameChampagne} roughness={0.32} metalness={0.55} />
-                  </mesh>
-                  <mesh position={[0, 0.025, 0]} castShadow>
-                    <boxGeometry args={[0.7, 0.042, 0.032]} />
-                    <meshStandardMaterial color={frameChampagne} roughness={0.32} metalness={0.55} />
-                  </mesh>
-                  {/* Left & right vertical aluminum stiles */}
-                  <mesh position={[-0.335, 1.045, 0]} castShadow>
-                    <boxGeometry args={[0.032, 2.06, 0.032]} />
-                    <meshStandardMaterial color={frameChampagne} roughness={0.32} metalness={0.55} />
-                  </mesh>
-                  <mesh position={[0.335, 1.045, 0]} castShadow>
-                    <boxGeometry args={[0.032, 2.06, 0.032]} />
-                    <meshStandardMaterial color={frameChampagne} roughness={0.32} metalness={0.55} />
-                  </mesh>
-                  {/* Mid horizontal muntin bar */}
-                  <mesh position={[0, 0.96, 0]}>
-                    <boxGeometry args={[0.65, 0.018, 0.024]} />
-                    <meshStandardMaterial color={frameChampagne} roughness={0.32} metalness={0.55} />
-                  </mesh>
-                  {/* Translucent reeded/clear tempered glass pane */}
-                  <mesh position={[0, 1.045, 0]}>
-                    <boxGeometry args={[0.64, 1.99, 0.01]} />
-                    <meshPhysicalMaterial
-                      color="#FAF7F0"
-                      transparent
-                      opacity={0.42}
-                      roughness={0.14}
-                      metalness={0.06}
-                      bumpMap={textures.reededGlassBump}
-                      bumpScale={0.009}
-                      alphaMap={textures.reededGlassAlpha}
-                      depthWrite={false}
-                    />
-                  </mesh>
-                  {/* Vertical brushed pull bar on leading left stile */}
-                  <mesh position={[-0.31, 1.04, 0.024]}>
-                    <boxGeometry args={[0.014, 0.3, 0.018]} />
-                    <meshStandardMaterial color="#8E7960" roughness={0.28} metalness={0.68} />
-                  </mesh>
-                  {/* Top hanger brackets */}
-                  {[-0.24, 0.24].map((hx, idx) => (
-                    <mesh key={idx} position={[hx, 2.092, 0]}>
-                      <boxGeometry args={[0.038, 0.024, 0.024]} />
-                      <meshStandardMaterial color="#6D6154" roughness={0.35} metalness={0.65} />
-                    </mesh>
-                  ))}
-                </group>
-              </group>
-            ) : (
-              <group position={[4.63, 0, 0.69]} rotation={[0, 1.46, 0]}>
-                <mesh position={[0.33, 1.03, -0.022]} castShadow receiveShadow>
-                  <boxGeometry args={[0.66, 2.05, 0.042]} />
-                  <meshStandardMaterial map={textures.paleOakMap} color="#E6D4BC" roughness={0.52} />
-                </mesh>
-                <mesh position={[0.58, 1.0, -0.055]}>
-                  <boxGeometry args={[0.09, 0.016, 0.025]} />
-                  <meshStandardMaterial color="#2C2825" roughness={0.35} metalness={0.65} />
-                </mesh>
-              </group>
-            )}
-          </group>
-        );
-      })()}
-
-      {/* DOOR_BATH: VBK Opening (locked) — Warm Pale Oak Wood Sliding Door (木系趟門) when doorStyle === 'wood-sliding' */}
-      {(() => {
-        const bathDoor = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_BATH');
-        const isWoodSliding = bathDoor?.doorStyle === 'wood-sliding';
-
-        return (
-          <group
-            name="door-bath"
-            onClick={(e) => {
-              if (useModelStore.getState().measureMode) return;
-              e.stopPropagation();
-              onLockedClick(
-                'DOOR_BATH',
-                isWoodSliding
-                  ? '浴室木系趟門（780mm VBK 原位門洞，不可改動結構開孔）'
-                  : '浴室門（780mm，VBK 原位保留）',
-                '浴室 VBK 結構門洞受預製組件限制須保留原位，門葉已升級為溫潤原木系省位趟門。'
-              );
-            }}
-          >
-            {/* Fixed structural doorway jambs (X = 4.4725, Z = 1.16..1.94) */}
-            <mesh position={[4.4725, 2.065, 1.55]}>
-              <boxGeometry args={[0.105, 0.036, 0.82]} />
-              <meshStandardMaterial color="#E6D5BE" roughness={0.5} />
-            </mesh>
-            <mesh position={[4.4725, 1.04, 1.155]}>
-              <boxGeometry args={[0.105, 2.08, 0.032]} />
-              <meshStandardMaterial color="#E6D5BE" roughness={0.5} />
-            </mesh>
-            <mesh position={[4.4725, 1.04, 1.945]}>
-              <boxGeometry args={[0.105, 2.08, 0.032]} />
-              <meshStandardMaterial color="#E6D5BE" roughness={0.5} />
-            </mesh>
-
-            {isWoodSliding ? (
-              <group name="door-bath-wood-sliding">
-                {/* Matte-black / espresso minimalist top sliding track rail along foyer east face (X = 4.532, Z = 0.36..1.96) */}
-                <mesh position={[4.534, 2.115, 1.16]} castShadow>
-                  <boxGeometry args={[0.042, 0.04, 1.6]} />
-                  <meshStandardMaterial color="#3B312A" roughness={0.38} metalness={0.55} />
-                </mesh>
-
-                {/* Warm pale natural oak wood-grain sliding door leaf slid cleanly open northward (Z = 0.40..1.20, clearing doorway Z = 1.16..1.94!) */}
-                <group position={[4.538, 0, 0.8]}>
-                  {/* Main pale oak wood door panel */}
-                  <mesh position={[0, 1.045, 0]} castShadow receiveShadow>
-                    <boxGeometry args={[0.036, 2.06, 0.8]} />
-                    <meshStandardMaterial map={textures.paleOakMap} color="#DFC29B" roughness={0.5} />
-                  </mesh>
-                  {/* Subtle vertical architectural flute grooves on foyer face (+X) */}
-                  {[-0.22, 0, 0.22].map((zg, i) => (
-                    <mesh key={i} position={[0.019, 1.045, zg]}>
-                      <boxGeometry args={[0.004, 1.94, 0.006]} />
-                      <meshStandardMaterial color="#B5936C" roughness={0.65} />
-                    </mesh>
-                  ))}
-                  {/* Recessed matte-black vertical edge pull handle on leading south edge */}
-                  <mesh position={[0.022, 1.04, 0.32]}>
-                    <boxGeometry args={[0.012, 0.24, 0.022]} />
-                    <meshStandardMaterial color="#2A2420" roughness={0.35} metalness={0.68} />
-                  </mesh>
-                  {/* Overhead sliding roller hangers */}
-                  {[-0.28, 0.28].map((hz, idx) => (
-                    <mesh key={idx} position={[0, 2.092, hz]}>
-                      <boxGeometry args={[0.024, 0.028, 0.04]} />
-                      <meshStandardMaterial color="#2D2622" roughness={0.35} metalness={0.65} />
-                    </mesh>
-                  ))}
-                </group>
-              </group>
-            ) : (
-              <group position={[4.43, 0, 1.93]} rotation={[0, -1.48, 0]}>
-                <mesh position={[-0.022, 1.03, -0.37]} castShadow receiveShadow>
-                  <boxGeometry args={[0.04, 2.05, 0.74]} />
-                  <meshStandardMaterial color="#F2ECE4" roughness={0.45} />
-                </mesh>
-                <mesh position={[-0.055, 1.0, -0.66]}>
-                  <boxGeometry args={[0.026, 0.016, 0.09]} />
-                  <meshStandardMaterial color="#2C2825" roughness={0.35} metalness={0.65} />
-                </mesh>
-              </group>
-            )}
-          </group>
-        );
-      })()}
-
-      {/* DOOR_MASTER: Flush cream sliding door slid open for smooth FP walkthrough */}
-      <group name="door-master">
-        <mesh position={[2.46, 2.165, 2.045]}>
-          <boxGeometry args={[0.8, 0.036, 0.1]} />
-          <meshStandardMaterial color="#E5D9C8" roughness={0.48} />
-        </mesh>
-        <mesh position={[2.075, 1.075, 2.045]}>
-          <boxGeometry args={[0.028, 2.15, 0.1]} />
-          <meshStandardMaterial color="#ECE4D9" roughness={0.48} />
-        </mesh>
-        <mesh position={[2.845, 1.075, 2.045]}>
-          <boxGeometry args={[0.028, 2.15, 0.1]} />
-          <meshStandardMaterial color="#ECE4D9" roughness={0.48} />
-        </mesh>
-        <mesh position={[1.76, 1.065, 1.985]} castShadow receiveShadow>
-          <boxGeometry args={[0.74, 2.12, 0.035]} />
-          <meshStandardMaterial color="#F4EFE7" roughness={0.42} />
-        </mesh>
-        <mesh position={[2.08, 1.02, 1.966]}>
-          <boxGeometry args={[0.025, 0.14, 0.008]} />
-          <meshStandardMaterial color="#B59B7D" roughness={0.32} metalness={0.6} />
-        </mesh>
-      </group>
+      <FixedOpeningDoors />
     </group>
+  );
+};
+
+/** Kitchen and bathroom doors: the opening is locked, the leaf can be changed */
+const FixedOpeningDoors: React.FC = () => {
+  const plan = usePlan();
+  const selectedPart = useModelStore((s) => s.selectedPart);
+  return (
+    <>
+      {plan.doors.map((door) => {
+        const wall = plan.walls.find((w) => w.id === door.wallId);
+        if (!door.locked || !door.leaf || !wall) return null;
+        return (
+          <group
+            key={door.id}
+            name={`door-${door.id}`}
+            onClick={(e) => {
+              const { cameraMode, measureMode, selectPart } = useModelStore.getState();
+              if (cameraMode === 'fp' || measureMode || clickIsForFurniture(e)) return;
+              e.stopPropagation();
+              selectPart({ type: 'door', id: door.id });
+            }}
+          >
+            <DoorAssembly door={door} thickness={wall.thickness} />
+            <OpeningPane
+              door={door}
+              thickness={wall.thickness}
+              selected={selectedPart?.type === 'door' && selectedPart.id === door.id}
+            />
+          </group>
+        );
+      })}
+    </>
   );
 };
 
@@ -770,7 +478,7 @@ const MainDoorUpper: React.FC<{
     <group
       name="door-main-upper"
       onClick={(e) => {
-        if (useModelStore.getState().measureMode) return;
+        if (useModelStore.getState().measureMode || clickIsForFurniture(e)) return;
         e.stopPropagation();
         onLockedClick(
           'DOOR_MAIN',
@@ -824,8 +532,6 @@ export const WallAndOpenings: React.FC = () => {
   const showLockOverlay = useModelStore((s) => s.showLockOverlay);
   const lightingPreset = useModelStore((s) => s.lightingPreset);
   const notifyLockedElement = useModelStore((s) => s.notifyLockedElement);
-
-  const textures = useArchitectureTextures();
 
   // Imperative refs for 360° camera-aware cutaway walls (zero React re-renders per frame!)
   const upperGroupRefs = useRef<Record<CutawaySide, THREE.Group | null>>({
@@ -920,7 +626,6 @@ export const WallAndOpenings: React.FC = () => {
 
     for (const wall of FRAMING_PLAN.walls) {
       wMap.set(wall.id, wall);
-      if (wall.category === 'glass_sliding_partition') continue;
       const side = getWallCutawaySide(wall.id);
       if (side) {
         const lower = buildWallSubBoxes(wall, 0, CUTAWAY_H, FRAMING_PLAN.windows, FRAMING_PLAN.doors);
@@ -972,10 +677,10 @@ export const WallAndOpenings: React.FC = () => {
 
   return (
     <group name="walls-and-openings">
-      {/* 1. Single Bedroom Full-Height Reeded Glass Partition (always intact) */}
-      <SingleBedroomGlassPartition />
+      {/* 1. Partitions the user can move, with their doors */}
+      <PartitionLayer />
 
-      {/* 2. Interior Partitions & Concrete VBK Wet-Zone Walls (always full 2.52m height) */}
+      {/* 2. Concrete VBK Wet-Zone Walls (always full 2.52m height) */}
       {interiorWalls.map(({ wall, boxes, length, angle }) => {
         const isKitchenTile = wall.materialHint === 'kitchen_tile';
         const isLockedWall = wall.locked;
@@ -986,7 +691,7 @@ export const WallAndOpenings: React.FC = () => {
             key={wall.id}
             name={wall.id}
             onClick={(e) => {
-              if (!isLockedWall || useModelStore.getState().measureMode) return;
+              if (!isLockedWall || useModelStore.getState().measureMode || clickIsForFurniture(e)) return;
               e.stopPropagation();
               handleLockedClick(
                 wall.id,
@@ -1007,14 +712,7 @@ export const WallAndOpenings: React.FC = () => {
                 userData={{ immutable: wall.locked, layer: wall.locked ? 'framing' : 'interior' }}
               >
                 <boxGeometry args={[box.sx, box.sy, box.sz]} />
-                <meshStandardMaterial
-                  color={isKitchenTile ? '#F5F1EB' : FRAMING_PLAN.stylePalette.wallCreamHex}
-                  map={isKitchenTile ? textures.kitchenWallTileMap : textures.creamPlasterMap}
-                  bumpMap={isKitchenTile ? undefined : textures.creamPlasterBump}
-                  bumpScale={0.004}
-                  roughness={isKitchenTile ? 0.42 : 0.88}
-                  metalness={0.02}
-                />
+                <WallMaterial tiled={isKitchenTile} />
               </mesh>
             ))}
 
@@ -1076,7 +774,7 @@ export const WallAndOpenings: React.FC = () => {
                 <group
                   key={`${wall.id}-lower`}
                   onClick={(e) => {
-                    if (!wall.locked || useModelStore.getState().measureMode) return;
+                    if (!wall.locked || useModelStore.getState().measureMode || clickIsForFurniture(e)) return;
                     e.stopPropagation();
                     handleLockedClick(
                       wall.id,
@@ -1095,14 +793,7 @@ export const WallAndOpenings: React.FC = () => {
                       userData={{ immutable: wall.locked, layer: 'framing' }}
                     >
                       <boxGeometry args={[box.sx, box.sy, box.sz]} />
-                      <meshStandardMaterial
-                        color={isKitchenTile ? '#F5F1EB' : FRAMING_PLAN.stylePalette.wallCreamHex}
-                        map={isKitchenTile ? textures.kitchenWallTileMap : textures.creamPlasterMap}
-                        bumpMap={isKitchenTile ? undefined : textures.creamPlasterBump}
-                        bumpScale={0.004}
-                        roughness={isKitchenTile ? 0.42 : 0.88}
-                        metalness={0.02}
-                      />
+                      <WallMaterial tiled={isKitchenTile} />
                     </mesh>
                   ))}
                 </group>
@@ -1162,7 +853,7 @@ export const WallAndOpenings: React.FC = () => {
                   <group
                     key={`${wall.id}-upper`}
                     onClick={(e) => {
-                      if (!wall.locked || useModelStore.getState().measureMode) return;
+                      if (!wall.locked || useModelStore.getState().measureMode || clickIsForFurniture(e)) return;
                       e.stopPropagation();
                       handleLockedClick(
                         wall.id,
@@ -1181,14 +872,7 @@ export const WallAndOpenings: React.FC = () => {
                         userData={{ immutable: wall.locked, layer: 'framing' }}
                       >
                         <boxGeometry args={[box.sx, box.sy, box.sz]} />
-                        <meshStandardMaterial
-                          color={isKitchenTile ? '#F5F1EB' : FRAMING_PLAN.stylePalette.wallCreamHex}
-                          map={isKitchenTile ? textures.kitchenWallTileMap : textures.creamPlasterMap}
-                          bumpMap={isKitchenTile ? undefined : textures.creamPlasterBump}
-                          bumpScale={0.004}
-                          roughness={isKitchenTile ? 0.42 : 0.88}
-                          metalness={0.02}
-                        />
+                        <WallMaterial tiled={isKitchenTile} />
                       </mesh>
                     ))}
 

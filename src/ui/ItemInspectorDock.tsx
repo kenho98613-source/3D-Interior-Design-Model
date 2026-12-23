@@ -22,6 +22,7 @@ import {
 import { sizedItem } from '../furniture/placement';
 import type { FurnitureCategory, RoomId } from '../types/model';
 import { FurnitureThumbnailSvg } from './FurnitureThumbnailSvg';
+import { InteriorListCard, InteriorPartPanel, usePartTitle } from './InteriorPanel';
 import { SizeControls } from './SizeControls';
 import { answerMm } from '../scene/measure/format';
 import { MeasurePanel } from './MeasurePanel';
@@ -106,6 +107,8 @@ export const ItemInspectorDock: React.FC = () => {
   const toggleLockOverlay = useModelStore((s) => s.toggleLockOverlay);
 
   const selectedFurnitureId = useModelStore((s) => s.selectedFurnitureId);
+  const selectedPart = useModelStore((s) => s.selectedPart);
+  const partTitle = usePartTitle();
   const furniture = useModelStore((s) => s.furniture);
   const catalogItems = useModelStore((s) => s.catalogItems);
   const plugins = useModelStore((s) => s.plugins);
@@ -133,14 +136,14 @@ export const ItemInspectorDock: React.FC = () => {
     }
   }, [measureMode, setInspectorOpen]);
 
-  // Auto-focus Item tab & open dock when user selects a furniture piece
+  // Auto-focus Item tab & open dock when user selects a furniture piece, wall or door
   useEffect(() => {
-    if (selectedFurnitureId) {
+    if (selectedFurnitureId || selectedPart) {
       setDockTab('item');
       setInspectorOpen(true);
       setMobileExpanded(true);
     }
-  }, [selectedFurnitureId, setInspectorOpen]);
+  }, [selectedFurnitureId, selectedPart, setInspectorOpen]);
 
   const selectedInstance = useMemo(
     () => furniture.find((f) => f.instanceId === selectedFurnitureId) ?? null,
@@ -184,6 +187,7 @@ export const ItemInspectorDock: React.FC = () => {
   // =========================================================================
   const renderPanelBody = () => {
     if (dockTab === 'measure') return <MeasurePanel />;
+    if (partTitle) return <InteriorPartPanel />;
 
     // -----------------------------------------------------------------------
     // ITEM INSPECTOR TAB
@@ -412,7 +416,7 @@ export const ItemInspectorDock: React.FC = () => {
         <div className="rounded-xl border border-dashed border-[#DDD2C2] bg-white/75 p-3.5 text-center">
           <SlidersHorizontal className="mx-auto mb-1.5 h-5 w-5 text-cream-caramel" />
           <p className="text-xs font-semibold text-cream-espresso">
-            點選任何傢私檢視詳情
+            點選任何傢私、間隔牆或門
           </p>
           <p className="mt-1 text-[11px] leading-relaxed text-cream-taupe">
             物品尺寸、旋轉、材質色板及一鍵換款會固定顯示於此外部資訊欄，絕不遮擋 3D / 2D 畫布與拖拉操作。
@@ -444,6 +448,8 @@ export const ItemInspectorDock: React.FC = () => {
           </button>
         </div>
 
+        <InteriorListCard />
+
         {/* Unit Summary Cards */}
         <div className="space-y-2">
           <div className="rounded-xl border border-[#E6DDD1] bg-white/85 p-3">
@@ -467,7 +473,7 @@ export const ItemInspectorDock: React.FC = () => {
             </div>
             <p className="mt-1 text-[10.5px] leading-relaxed text-cream-taupe">
               {FRAMING_PLAN.unitNameZh}（實用 {FRAMING_PLAN.saleableAreaSqft} 呎 /{' '}
-              {FRAMING_PLAN.saleableAreaSqm} m²），主力牆、W1–W5 窗戶（含 W3 法定固定窗）、VBK 廚廁及大門已鎖定。
+              {FRAMING_PLAN.saleableAreaSqm} m²），主力牆、W1–W5 窗戶（含 W3 法定固定窗）、VBK 廚廁牆身及大門已鎖定；間隔牆可以移動。
             </p>
           </div>
 
@@ -665,13 +671,15 @@ export const ItemInspectorDock: React.FC = () => {
                     mm
                   </span>
                 </span>
+              ) : partTitle ? (
+                <span className="font-semibold text-cream-espresso">{partTitle}</span>
               ) : latestMeasurement ? (
                 <span className="text-cream-taupe">
                   物品信息欄 · 已記錄 {measurements.length} 條尺寸線
                 </span>
               ) : (
                 <span className="text-cream-taupe">
-                  物品信息欄 · 點選傢私查看
+                  物品信息欄 · 點選傢私、間隔牆或門
                 </span>
               )}
             </div>

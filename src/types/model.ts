@@ -48,6 +48,62 @@ export interface WindowOpening {
   readonly note?: string;
 }
 
+export type DoorStyleId =
+  | 'cream-sliding'
+  | 'wood-sliding'
+  | 'glass-sliding'
+  | 'glass-folding'
+  | 'cream-hinged'
+  | 'wood-hinged'
+  | 'none';
+
+/**
+ * Directions are relative to the wall the door is in. Walls run from their west or north end
+ * (`start`) to their east or south end (`end`).
+ */
+export interface DoorLeaf {
+  readonly style: DoorStyleId;
+  /** Jamb with the hinges; for sliding doors, the end the leaf slides towards */
+  readonly hinge: 'start' | 'end';
+  /**
+   * Side of the wall the leaf opens to or hangs on: 1 is south of a west-east wall and west of a
+   * north-south wall, -1 is the opposite side
+   */
+  readonly side: 1 | -1;
+}
+
+/** A door in a movable partition */
+export interface PartitionDoor extends DoorLeaf {
+  /** From the start of the wall to the nearest edge of the opening, in metres */
+  readonly offset: number;
+  readonly width: number;
+}
+
+export type PartitionKind = 'solid' | 'glass';
+
+/** A wall the user may move. Always runs along X or Z, with `start` at the lower coordinate. */
+export interface PartitionWall {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: PartitionKind;
+  readonly start: Vec2Tuple;
+  readonly end: Vec2Tuple;
+  readonly door: PartitionDoor | null;
+}
+
+/** Everything about walls and doors that the user may change. Never holds a locked wall. */
+export interface InteriorLayout {
+  readonly partitions: readonly PartitionWall[];
+  /** Leaves of doors whose opening is fixed, by door id */
+  readonly fixedDoors: Readonly<Record<string, DoorLeaf>>;
+}
+
+/** The wall or door picked for editing */
+export interface SelectedPart {
+  readonly type: 'wall' | 'door';
+  readonly id: string;
+}
+
 export interface DoorOpening {
   readonly id: string;
   readonly label: string;
@@ -56,19 +112,9 @@ export interface DoorOpening {
   readonly end: Vec2Tuple;
   readonly width: number;
   readonly height: number;
-  readonly kind:
-    | 'main_door'
-    | 'kitchen_fire_door'
-    | 'bathroom_door'
-    | 'sliding_door'
-    | 'glass_folding_door';
-  readonly swingDirection:
-    | 'inward_up'
-    | 'inward_left'
-    | 'inward_right'
-    | 'sliding'
-    | 'folding';
-  readonly doorStyle?: 'hinged' | 'glass-sliding' | 'wood-sliding';
+  readonly kind: 'main_door' | 'kitchen_fire_door' | 'bathroom_door' | 'interior_door';
+  /** How the leaf looks and opens; absent on the main door, which cannot be changed */
+  readonly leaf?: DoorLeaf;
   readonly locked: boolean;
   readonly fireRated?: boolean;
   readonly passableInFP: boolean;
@@ -104,6 +150,8 @@ export interface RoomZone {
   readonly areaSqm: number;
   readonly areaSqft: number;
   readonly locked?: boolean;
+  /** Set when no wall is left between this room and another one */
+  readonly mergedWith?: RoomId;
   readonly fpSpawn: {
     readonly position: Vec3Tuple;
     /** Radians around Y axis; 0 looks toward -Z, PI/2 looks toward -X, -PI/2 looks toward +X, PI looks toward +Z */
