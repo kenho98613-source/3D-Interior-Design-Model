@@ -11,7 +11,8 @@ interface SelectionGizmoProps {
   isDragging: boolean;
   isRotating: boolean;
   blockedBy: string | null;
-  onStartRotate: (e: ThreeEvent<PointerEvent>) => void;
+  /** Left out for a piece that always faces away from its wall */
+  onStartRotate?: (e: ThreeEvent<PointerEvent>) => void;
 }
 
 /**
@@ -175,9 +176,10 @@ export const SelectionGizmo: React.FC<SelectionGizmoProps> = ({
 
         {/* Interactive Draggable Rotation Handle Knob at front (+Z) */}
         <group
+          visible={onStartRotate !== undefined}
           position={[0, 0.022, ringRadius]}
           onPointerDown={(e) => {
-            if (!e.isPrimary) return;
+            if (!e.isPrimary || !onStartRotate) return;
             e.stopPropagation();
             onStartRotate(e);
           }}

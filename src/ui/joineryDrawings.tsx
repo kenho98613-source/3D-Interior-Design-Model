@@ -3,8 +3,6 @@ import React from 'react';
 const STROKE = '#6E5C4D';
 const OAK = '#D8B890';
 const LED = '#FFE3B3';
-const GLASS = '#E7F1F6';
-const GLASS_LINE = '#7CA2B5';
 const IRON = '#4A3D33';
 
 type Drawing = (color: string, widthM: number) => React.ReactNode;
@@ -103,47 +101,6 @@ export const JOINERY_DRAWINGS: Record<string, Drawing> = {
       <circle cx="53.5" cy="58" r="1.9" fill={STROKE} />
     </>
   ),
-  shelf_open: (color, widthM) =>
-    widthM > 1 ? (
-      <>
-        <Box x={24} y={26} w={48} h={33} fill="#FBF8F3" line={2.4} />
-        <path d="M24 37 H72 M24 48 H72 M48 26 V59" stroke={color} strokeWidth="2.4" />
-        <Lines d="M24 38.4 H72 M24 49.4 H72" />
-        <Books x={29} y={36} />
-        <Books x={56} y={47} />
-        <Box x={29} y={51} w={13} h={6} fill="#C9B7A0" line={0.9} />
-      </>
-    ) : (
-      <>
-        <Box x={33} y={4} w={30} h={55} fill="#FBF8F3" line={2.4} />
-        <path d="M33 13 H63 M33 22 H63 M33 31 H63 M33 40 H63 M33 49 H63" stroke={color} strokeWidth="2.4" />
-        <Lines d="M33 14.4 H63 M33 23.4 H63 M33 32.4 H63 M33 41.4 H63 M33 50.4 H63" />
-        <Books x={38} y={21} />
-        <Books x={51} y={39} />
-        <Books x={39} y={48} />
-      </>
-    ),
-  shelf_doors: (color) => (
-    <>
-      <Box x={32} y={6} w={32} h={34} fill={LED} line={1.6} />
-      <path d="M32 14.5 H64 M32 23 H64 M32 31.5 H64" stroke={OAK} strokeWidth="2" />
-      <Books x={37} y={22} />
-      <Books x={52} y={39} />
-      <circle cx="56" cy="28" r="2.4" fill="none" stroke="#B96A42" strokeWidth="1.5" />
-      <Box x={32} y={40} w={32} h={19} fill={color} />
-      <Lines d="M48 40 V59" />
-      <path d="M45.5 45 V50 M50.5 45 V50" stroke={STROKE} strokeWidth="1.4" strokeLinecap="round" />
-    </>
-  ),
-  shelf_glass: (color) => (
-    <>
-      <Box x={32} y={7} w={32} h={52} fill={color} />
-      <rect x="35" y="10" width="11.5" height="46" fill={GLASS} stroke={GLASS_LINE} />
-      <rect x="49.5" y="10" width="11.5" height="46" fill={GLASS} stroke={GLASS_LINE} />
-      <path d="M35 19 H46.5 M49.5 19 H61 M35 28 H46.5 M49.5 28 H61 M35 37 H46.5 M49.5 37 H61 M35 46 H46.5 M49.5 46 H61" stroke={OAK} strokeWidth="1.5" />
-      <path d="M38 28 V23 H43 V28 M52 46 V41 H57 V46" stroke={STROKE} strokeWidth="1.1" />
-    </>
-  ),
   shelf_metal: (color) => (
     <>
       <path d="M30 8 V60 M66 8 V60" stroke={IRON} strokeWidth="2" />
@@ -155,15 +112,64 @@ export const JOINERY_DRAWINGS: Record<string, Drawing> = {
       <Books x={52} y={20.5} />
     </>
   ),
-  ceiling_shelf: (color) => (
+  wall_shelf_single: (color) => (
     <>
-      <path d="M24 34 H72 L78 50 H18 Z" fill={LED} fillOpacity="0.45" />
-      <Box x={22} y={8} w={52} h={25} fill="#FBF8F3" line={2} />
-      <path d="M22 20.5 H74 M48 8 V33" stroke={color} strokeWidth="2.4" />
-      <Lines d="M22 21.9 H74" />
-      <Books x={28} y={19} />
-      <Books x={56} y={32} />
-      <rect x="25" y="33.6" width="46" height="1.8" fill="#F5B95F" />
+      <Box x={8} y={36} w={80} h={3.6} fill={color} line={1.1} />
+      <Books x={16} y={35.5} />
+      <Books x={25} y={35.5} />
+      <circle cx="70" cy="32" r="2.6" fill="none" stroke="#B96A42" strokeWidth="1.6" />
+    </>
+  ),
+  wall_shelf_led: (color) => (
+    <>
+      <path d="M12 38 H84 L90 56 H6 Z" fill={LED} fillOpacity="0.55" />
+      <Box x={8} y={32} w={80} h={4.6} fill={color} line={1.1} />
+      <rect x="12" y="36.8" width="72" height="1.6" fill="#F5B95F" />
+      <Books x={18} y={31.5} />
+      <path d="M66 31.5 V26 M66 26 L63 22 M66 26 L69 21" stroke="#7C8E6B" strokeWidth="1.4" strokeLinecap="round" />
+    </>
+  ),
+  wall_shelf_multi: (color) => (
+    <>
+      {[16, 32, 48].map((y) => (
+        <Box key={y} x={12} y={y} w={72} h={3} fill={color} line={1} />
+      ))}
+      <Books x={20} y={31.5} />
+      <Books x={60} y={47.5} />
+      <Books x={64} y={15.5} />
+      <circle cx="62" cy="28" r="2.6" fill="none" stroke="#B96A42" strokeWidth="1.6" />
+    </>
+  ),
+  wall_shelf_bracket: (color) => (
+    <>
+      <path d="M24 12 V53 M48 12 V53 M72 12 V53" stroke={IRON} strokeWidth="2" />
+      {[16, 32, 48].map((y) => (
+        <Box key={y} x={12} y={y} w={72} h={3} fill={color} line={1} />
+      ))}
+      <Books x={30} y={31.5} />
+      <Books x={56} y={47.5} />
+      <Books x={54} y={15.5} />
+    </>
+  ),
+  wall_cabinet_open: (color) => (
+    <>
+      <Box x={8} y={24} w={80} h={18} fill="#FBF8F3" line={1.2} />
+      <path d="M8 25 H88 M8 41 H88 M9 24 V42 M87 24 V42 M35 24 V42 M61 24 V42" stroke={color} strokeWidth="2.4" />
+      <rect x="6.8" y="22.8" width="82.4" height="20.4" stroke={STROKE} strokeWidth="0.9" />
+      <Books x={14} y={39.6} />
+      <Books x={40} y={39.6} />
+      <circle cx="74" cy="36" r="2.6" fill="none" stroke="#B96A42" strokeWidth="1.6" />
+    </>
+  ),
+  wall_cabinet_doors: (color) => (
+    <>
+      <path d="M12 43 H84 L90 58 H6 Z" fill={LED} fillOpacity="0.45" />
+      <Box x={8} y={23} w={26} h={19} fill={color} />
+      <Box x={62} y={23} w={26} h={19} fill={color} />
+      <Box x={34} y={23} w={28} h={19} fill={OAK} />
+      <Box x={36} y={25} w={24} h={15} fill="#FBF8F3" line={0.8} />
+      <Books x={40} y={39.6} />
+      <rect x="12" y="42.6" width="72" height="1.6" fill="#F5B95F" />
     </>
   ),
   desk_bridge: (color) => (

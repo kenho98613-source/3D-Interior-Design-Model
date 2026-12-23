@@ -42,7 +42,7 @@ type CatalogFilterId =
 const CATALOG_FILTERS: { id: CatalogFilterId; label: string }[] = [
   { id: 'all', label: '全部' },
   { id: 'table_cabinet', label: '飯桌櫃' },
-  { id: 'shelf_cabinet', label: '層板櫃' },
+  { id: 'shelf_cabinet', label: '層板/層架' },
   { id: 'desk_unit', label: '書台櫃' },
   { id: 'sofa', label: 'L型/梳化' },
   { id: 'wardrobe', label: '衣櫃/吊櫃' },

@@ -303,8 +303,9 @@ export interface FurnitureDimensions {
  * How a piece is fixed vertically:
  * - `ceiling`: hangs from the ceiling with nothing below it; its top always touches the ceiling
  * - `floor-to-ceiling`: stands on the floor; its height always follows the ceiling
+ * - `wall`: screwed to a wall at a height the user chooses; it always faces away from that wall
  */
-export type FurnitureMount = 'ceiling' | 'floor-to-ceiling';
+export type FurnitureMount = 'ceiling' | 'floor-to-ceiling' | 'wall';
 
 /** [min, max] in metres for each size the user may change; a missing axis is fixed. */
 export type SizeLimits = {
@@ -342,12 +343,16 @@ export interface FurnitureCatalogItem {
   readonly roomHint: RoomId;
   readonly dimensions: FurnitureDimensions;
   readonly mount?: FurnitureMount;
+  /** Height of the underside off the floor when a wall-hung piece is first placed, in metres */
+  readonly elevation?: number;
   readonly sizeLimits?: SizeLimits;
   readonly options?: readonly ItemOption[];
   /** Set only on a placed piece, by `sizedItem`: the value of every option */
   readonly optionValues?: Readonly<Record<string, number>>;
   /** Set only on a placed piece: the part of its depth that is an opened table, not cabinet */
   readonly reach?: number;
+  /** Set only on a placed wall shelf: room above it for things, up to 0.3 m */
+  readonly headroom?: number;
   readonly defaultColor: string;
   readonly swatches: readonly FurnitureMaterialSwatch[];
   readonly estimatedPriceHKD: readonly [number, number];

@@ -1,3 +1,4 @@
+import { isHung } from '../furniture/placement';
 import { doorStyleOf, type DoorFinish } from '../data/doorStyles';
 import { FRAMING_PLAN } from '../data/plan';
 import { doorSymbol } from '../interior/doorSymbol';
@@ -336,7 +337,7 @@ export function buildFloorPlanSvg({ plan, lines, dateLabel }: FloorPlanInput): s
       if (!item) return [];
       return l.instances.map((inst) => {
         const points = footprint(inst, item);
-        return { no: l.no, points, box: boundsOf(points), fill: l.colorHex, isRug: item.category === 'rug', isHung: item.mount === 'ceiling' };
+        return { no: l.no, points, box: boundsOf(points), fill: l.colorHex, isRug: item.category === 'rug', isHung: isHung(item) };
       });
     })
     .sort(

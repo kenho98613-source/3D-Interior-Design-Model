@@ -68,6 +68,7 @@ export function buildBomLines(
       inst.scale ?? 1,
       ...(dims ? [dims.width, dims.depth, dims.height] : []),
       ...Object.values(item?.optionValues ?? {}),
+      ...(item?.mount === 'wall' ? [Math.round(inst.position[1] * 1000)] : []),
     ].join('|');
     const group = groups.get(key);
     if (group) group.push(inst);
@@ -102,16 +103,17 @@ export function buildBomLines(
     });
 }
 
-/** The chosen options in words, such as 「層板層數：5 層」 */
-function optionNote(item: FurnitureCatalogItem): string {
-  return (item.options ?? [])
-    .map((option) => {
+/** The height on the wall and the chosen options in words, such as 「層板層數：5 層」 */
+function optionNote(item: FurnitureCatalogItem, inst: FurnitureInstance): string {
+  const height =
+    item.mount === 'wall' ? [`櫃底離地：${Math.round(inst.position[1] * 1000)} mm`] : [];
+  const chosen = (item.options ?? []).map((option) => {
       const value = item.optionValues?.[option.id] ?? option.default;
       const words =
         option.kind === 'count' ? `${value} ${option.unitZh}` : option.choices[value].labelZh;
       return `${option.labelZh}：${words}`;
-    })
-    .join('；');
+    });
+  return [...height, ...chosen].join('；');
 }
 
 function csvCell(value: string | number): string {
@@ -167,7 +169,7 @@ export function buildBomCsv(lines: readonly BomLine[], plan: FramingPlanSpec): s
       price ? price[0] * qty : UNPRICED,
       price ? price[1] * qty : UNPRICED,
       line.catalogId,
-      line.item ? optionNote(line.item) : '佈局檔案引用的型號不在目前 Catalog 內，畫面亦不會顯示',
+      line.item ? optionNote(line.item, line.instances[0]) : '佈局檔案引用的型號不在目前 Catalog 內，畫面亦不會顯示',
     ]);
   }
 

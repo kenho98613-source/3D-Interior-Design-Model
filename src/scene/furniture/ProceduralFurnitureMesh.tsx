@@ -6,6 +6,7 @@ import {
   getProceduralBuilderForItem,
   loadGlbModel,
 } from '../../plugins/furniturePlugins';
+import { isHung } from '../../furniture/placement';
 import { useModelStore } from '../../store/useModelStore';
 import type { FurnitureCatalogItem } from '../../types/model';
 
@@ -127,8 +128,8 @@ const ProceduralModelCore: React.FC<{
     };
   }, [objectGroup]);
 
-  // Seen from above, a cabinet by the ceiling must not hide the bed or desk under it
-  const seeThrough = useModelStore((s) => s.cameraMode === '2d') && item.mount === 'ceiling';
+  // Seen from above, a hanging cabinet must not hide the bed or desk under it
+  const seeThrough = useModelStore((s) => s.cameraMode === '2d') && isHung(item);
   useEffect(() => {
     objectGroup.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return;

@@ -2,11 +2,10 @@ import type {
   FurnitureCatalogItem,
   FurnitureDimensions,
   ItemOption,
-  SizeLimits,
 } from '../types/model';
 
 /**
- * Cabinets with a table that folds or slides away, shelf cabinets with a chosen number of shelves,
+ * Cabinets with a table that folds or slides away, long shelves for the wall,
  * and desks with cabinets above. Not quoted yet: a price of [0, 0] shows as not set.
  */
 
@@ -21,13 +20,15 @@ const WOODS = [OAK, WALNUT, CREAM, GREIGE, SAGE];
 
 /** The catalog has one filter for each of these tags. */
 export const TABLE_CABINET_TAG = '飯桌櫃';
-export const SHELF_CABINET_TAG = '層板櫃';
+export const SHELF_CABINET_TAG = '層板';
 export const DESK_UNIT_TAG = '書台櫃';
 
 /** Heights that both the 3D models and the shelf spacing shown to the user depend on, in metres */
 export const JOINERY = {
   board: 0.018,
-  /** Underside of the lowest compartment of a shelf cabinet */
+  /** Thicker, because hidden brackets go inside it */
+  wallBoard: 0.03,
+  /** Kick board under a tall cabinet */
   shelfPlinth: 0.07,
   /** Top of the doors below the open shelves */
   shelfDoors: 0.78,
@@ -80,6 +81,7 @@ type Draft = Pick<
   | 'roomHint'
   | 'dimensions'
   | 'mount'
+  | 'elevation'
   | 'sizeLimits'
   | 'options'
   | 'swatches'
@@ -107,7 +109,21 @@ const DOUBLE_LEAF = table([
   { labelZh: '4 人', reach: 1.2 },
 ]);
 
-const SHELF_LIMITS: SizeLimits = { width: [0.4, 2.4], depth: [0.2, 0.5] };
+const LONG = [0.4, 3.6] as const;
+const FIXING = '承重視乎牆身，鑽牆位置及五金要由師傅確認。';
+
+/** Shelves without a cabinet: the lowest and highest board mark the height of the piece */
+const boards: ItemOption = {
+  kind: 'count',
+  id: 'shelves',
+  labelZh: '層板層數',
+  unitZh: '層',
+  min: 2,
+  max: 6,
+  default: 3,
+  noteZh: ({ height }, n) =>
+    `層與層之間淨高約 ${Math.round(((height - n * JOINERY.wallBoard) / (n - 1)) * 1000)} mm`,
+};
 
 export const JOINERY_CATALOG_ITEMS: FurnitureCatalogItem[] = [
   // --- CABINETS WITH A TABLE ---
@@ -205,63 +221,100 @@ export const JOINERY_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     tags: [TABLE_CABINET_TAG, '半身', '蝴蝶枱', '可移動', '櫃桶'],
   }),
 
-  // --- SHELF CABINETS ---
+  // --- SHELVES ---
   define({
-    id: 'shelf-cabinet-tall',
-    nameZh: '到頂開放式層板櫃',
-    nameEn: 'Full-Height Open Shelving',
+    id: 'wall-shelf-single',
+    nameZh: '長條掛牆層板',
+    nameEn: 'Long Floating Shelf',
     category: 'cabinet',
     roomHint: 'living',
-    dimensions: { width: 0.9, depth: 0.32, height: 2.52 },
-    mount: 'floor-to-ceiling',
-    sizeLimits: SHELF_LIMITS,
-    options: [shelves(2, 10, 6, (b) => b.height - JOINERY.shelfPlinth - JOINERY.board * 2)],
+    dimensions: { width: 1.5, depth: 0.22, height: 0.036 },
+    mount: 'wall',
+    elevation: 1.5,
+    sizeLimits: { width: LONG, depth: [0.1, 0.4], height: [0.018, 0.08] },
     swatches: WOODS,
-    generatorKey: 'shelf_open',
-    descriptionZh: '由地到天花的書架及擺設架。每跨闊過 800 mm 會自動加中間企板，防止層板下墜。',
-    tags: [SHELF_CABINET_TAG, '到天花', '開放', '書櫃'],
+    generatorKey: 'wall_shelf_single',
+    descriptionZh: `一塊長條層板，暗藏托架，牆上見不到五金。${FIXING}`,
+    tags: [SHELF_CABINET_TAG, '掛牆', '長條', '暗藏托架'],
   }),
   define({
-    id: 'shelf-cabinet-low',
-    nameZh: '半身開放式層板櫃',
-    nameEn: 'Low Open Shelving',
+    id: 'wall-shelf-led',
+    nameZh: '長條掛牆層板（3000K 底燈）',
+    nameEn: 'Long Floating Shelf with Light',
     category: 'cabinet',
     roomHint: 'living',
-    dimensions: { width: 1.2, depth: 0.32, height: 0.95 },
-    sizeLimits: { ...SHELF_LIMITS, height: [0.6, 1.5] },
-    options: [shelves(1, 5, 2, (b) => b.height - JOINERY.shelfPlinth - JOINERY.board * 2)],
+    dimensions: { width: 1.8, depth: 0.24, height: 0.05 },
+    mount: 'wall',
+    elevation: 1.45,
+    sizeLimits: { width: LONG, depth: [0.15, 0.4], height: [0.036, 0.08] },
     swatches: WOODS,
-    generatorKey: 'shelf_open',
-    descriptionZh: '貼地半身層板櫃，櫃面可放擺設，亦適合放窗下或作矮身間隔。',
-    tags: [SHELF_CABINET_TAG, '半身', '開放', '書櫃'],
+    generatorKey: 'wall_shelf_led',
+    descriptionZh: `層板底嵌入 3000K 燈帶，適合梳化背後、書台或飯桌上方。要預留暗藏電線。${FIXING}`,
+    tags: [SHELF_CABINET_TAG, '掛牆', '長條', '3000K燈光'],
   }),
   define({
-    id: 'shelf-cabinet-doors',
-    nameZh: '下門上層板櫃',
-    nameEn: 'Shelving over Closed Cabinet',
+    id: 'wall-shelf-multi',
+    nameZh: '多層長條掛牆層板',
+    nameEn: 'Stacked Long Floating Shelves',
     category: 'cabinet',
     roomHint: 'living',
-    dimensions: { width: 1.0, depth: 0.36, height: 2.1 },
-    sizeLimits: { width: [0.6, 2.4], depth: [0.28, 0.5], height: [1.5, 2.5] },
-    options: [shelves(1, 7, 3, (b) => b.height - JOINERY.shelfDoors - JOINERY.board * 2)],
-    swatches: PAINTS,
-    generatorKey: 'shelf_doors',
-    descriptionZh: '下面有門櫃收起雜物，上面橡木層板連 3000K 燈放書及擺設。層數指上半部的開放層板。',
-    tags: [SHELF_CABINET_TAG, '有門', '擺設', '3000K燈光'],
+    dimensions: { width: 1.5, depth: 0.22, height: 0.75 },
+    mount: 'wall',
+    elevation: 1.2,
+    sizeLimits: { width: LONG, depth: [0.1, 0.4], height: [0.25, 2] },
+    options: [boards],
+    swatches: WOODS,
+    generatorKey: 'wall_shelf_multi',
+    descriptionZh: `幾塊長條層板上下平均排開，層數可選；拉高度會改變層與層之間的距離。${FIXING}`,
+    tags: [SHELF_CABINET_TAG, '掛牆', '長條', '多層'],
   }),
   define({
-    id: 'shelf-cabinet-glass',
-    nameZh: '玻璃門層板櫃',
-    nameEn: 'Glass Door Shelf Cabinet',
+    id: 'wall-shelf-bracket',
+    nameZh: '鐵架長條掛牆層板',
+    nameEn: 'Long Wall Shelves on Steel Rails',
     category: 'cabinet',
     roomHint: 'living',
-    dimensions: { width: 0.8, depth: 0.36, height: 1.9 },
-    sizeLimits: { width: [0.4, 1.8], depth: [0.28, 0.5], height: [0.9, 2.5] },
-    options: [shelves(1, 8, 4, (b) => b.height - JOINERY.shelfPlinth - JOINERY.board * 2)],
+    dimensions: { width: 1.6, depth: 0.25, height: 0.8 },
+    mount: 'wall',
+    elevation: 1.2,
+    sizeLimits: { width: LONG, depth: [0.15, 0.4], height: [0.25, 2] },
+    options: [boards],
+    swatches: WOODS,
+    generatorKey: 'wall_shelf_bracket',
+    descriptionZh: `深啡色鐵架配木層板，可襯鐵木通透層架。鐵架最多相隔 800 mm，會跟闊度自動增加。${FIXING}`,
+    tags: [SHELF_CABINET_TAG, '掛牆', '長條', '鐵木', '多層'],
+  }),
+  define({
+    id: 'wall-cabinet-open',
+    nameZh: '長條掛牆開放層板櫃',
+    nameEn: 'Long Open Wall Cabinet',
+    category: 'cabinet',
+    roomHint: 'living',
+    dimensions: { width: 1.8, depth: 0.28, height: 0.36 },
+    mount: 'wall',
+    elevation: 1.4,
+    sizeLimits: { width: LONG, depth: [0.18, 0.45], height: [0.2, 1.2] },
+    options: [shelves(0, 4, 0, (b) => b.height - JOINERY.board * 2)],
+    swatches: WOODS,
+    generatorKey: 'wall_cabinet_open',
+    descriptionZh: `長條形開放櫃，每 800 mm 內有企板，櫃內可以再加層板。${FIXING}`,
+    tags: [SHELF_CABINET_TAG, '掛牆', '長條', '開放'],
+  }),
+  define({
+    id: 'wall-cabinet-doors',
+    nameZh: '長條掛牆層板櫃（兩邊有門）',
+    nameEn: 'Long Wall Cabinet with Doors',
+    category: 'cabinet',
+    roomHint: 'living',
+    dimensions: { width: 2, depth: 0.32, height: 0.4 },
+    mount: 'wall',
+    elevation: 1.4,
+    sizeLimits: { width: [1, 3.6], depth: [0.2, 0.45], height: [0.28, 1.2] },
+    options: [shelves(0, 4, 0, (b) => b.height - JOINERY.board * 2)],
     swatches: PAINTS,
-    generatorKey: 'shelf_glass',
-    descriptionZh: '清玻璃門防塵，內籠橡木層板連兩側 3000K 燈帶，適合放杯碟、模型或公仔。',
-    tags: [SHELF_CABINET_TAG, '玻璃門', '防塵', '3000K燈光'],
+    generatorKey: 'wall_cabinet_doors',
+    descriptionZh: `兩邊有門收雜物，中間橡木開放格放擺設，櫃底連 3000K 燈。層數指中間開放格的層板。${FIXING}`,
+    tags: [SHELF_CABINET_TAG, '掛牆', '長條', '有門', '3000K燈光'],
   }),
   define({
     id: 'shelf-cabinet-metal',
@@ -276,21 +329,6 @@ export const JOINERY_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     generatorKey: 'shelf_metal',
     descriptionZh: '深啡鐵架配木層板，前後通透，睇落最輕身，可作客飯廳間隔。層數指頂板與底板之間的層板。',
     tags: [SHELF_CABINET_TAG, '鐵木', '通透', '間隔'],
-  }),
-  define({
-    id: 'shelf-cabinet-ceiling',
-    nameZh: '貼天花吊層板櫃',
-    nameEn: 'Ceiling-Hung Shelf Cabinet',
-    category: 'cabinet',
-    roomHint: 'living',
-    dimensions: { width: 1.2, depth: 0.3, height: 0.8 },
-    mount: 'ceiling',
-    sizeLimits: { width: [0.4, 2.4], depth: [0.2, 0.45], height: [0.35, 1.5] },
-    options: [shelves(0, 4, 1, (b) => b.height - JOINERY.board * 2)],
-    swatches: WOODS,
-    generatorKey: 'ceiling_shelf',
-    descriptionZh: '頂部緊貼天花，下面留空，可以裝在飯桌、梳化或書台上方，櫃底連 3000K 燈。',
-    tags: [SHELF_CABINET_TAG, '貼天花', '開放', '3000K燈光'],
   }),
 
   // --- DESKS WITH CABINETS ABOVE ---

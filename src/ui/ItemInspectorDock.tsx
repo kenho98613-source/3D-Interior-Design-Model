@@ -41,7 +41,7 @@ const CATEGORY_LABEL_ZH: Record<FurnitureCategory, string> = {
   chair: '座椅／梳妝凳',
   dining: '餐枱／飯桌櫃',
   helper: '工人區',
-  cabinet: '玄關櫃／展示櫃／層板櫃',
+  cabinet: '收納櫃／層板',
   lighting: '燈飾',
   decor: '裝飾／綠植',
   coffee_table: '茶几',
@@ -259,6 +259,7 @@ export const ItemInspectorDock: React.FC = () => {
               </div>
             </div>
 
+            {selectedCatalog.mount !== 'wall' && (
             <div className="rounded-xl border border-[#E6DDD1] bg-white/85 p-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-medium text-cream-taupe">
@@ -291,6 +292,7 @@ export const ItemInspectorDock: React.FC = () => {
                 </button>
               </div>
             </div>
+            )}
           </div>
 
           {/* Material Color Swatches */}

@@ -1,4 +1,5 @@
 import { FRAMING_PLAN, SURVEY } from '../data/plan';
+import { nearestWallSpot } from './wallMount';
 import type {
   FurnitureCatalogItem,
   FurnitureDimensions,
@@ -28,6 +29,17 @@ export function sizeLimitsOf(item: FurnitureCatalogItem): SizeLimits | null {
   if (item.sizeLimits) return item.sizeLimits;
   if (item.category !== 'wardrobe') return null;
   return item.mount ? WARDROBE_LIMITS : { ...WARDROBE_LIMITS, height: [0.3, 2.5] };
+}
+
+/** Whether the piece hangs with free floor under it */
+export const isHung = (item: Pick<FurnitureCatalogItem, 'mount'>): boolean =>
+  item.mount === 'ceiling' || item.mount === 'wall';
+
+/** Highest the underside of a wall-hung piece can be */
+export function maxElevation(item: FurnitureCatalogItem, inst: Pose): number {
+  const { width, depth, height } = dimensionsOf(item, inst);
+  const [x, , z] = inst.position;
+  return Math.max(0, ceilingHeightOver(x, z, width, depth, inst.rotationY) - height);
 }
 
 /** Half extents of the axis-aligned box around a rotated footprint. */
@@ -114,18 +126,26 @@ function ceilingOverBody(item: FurnitureCatalogItem, inst: Pose, width: number, 
   );
 }
 
+/** Room above a wall-hung piece in steps of 50 mm, so that its model is not rebuilt all the time */
+export function headroomOf(item: FurnitureCatalogItem, inst: Pose): number | undefined {
+  if (item.mount !== 'wall') return undefined;
+  const room = maxElevation(item, inst) - inst.position[1];
+  return clamp(Math.floor(room / 0.05 + 0.001) * 0.05, 0, 0.3);
+}
+
 /** The catalog item with its dimensions and options replaced by those of this piece. */
 export function sizedItem(item: FurnitureCatalogItem, inst: Pose): FurnitureCatalogItem {
   const dimensions = dimensionsOf(item, inst);
   const same = (['width', 'depth', 'height'] as const).every(
     (axis) => dimensions[axis] === item.dimensions[axis]
   );
-  if (!item.options) return same ? item : { ...item, dimensions };
+  if (!item.options && !item.mount) return same ? item : { ...item, dimensions };
   return {
     ...item,
     dimensions,
     reach: reachOf(item, inst),
-    optionValues: Object.fromEntries(item.options.map((o) => [o.id, optionValueOf(o, inst)])),
+    headroom: headroomOf(item, inst),
+    optionValues: Object.fromEntries((item.options ?? []).map((o) => [o.id, optionValueOf(o, inst)])),
   };
 }
 
@@ -221,6 +241,7 @@ export function clampFurniturePosition(
 /**
  * Apply a wished position to a piece: `plan` holds the walls as they stand now. Keep it out of the walls, and put it at the right height
  * (against the ceiling for hanging cabinets, inside the TV wall for the floating console).
+ * A wall-hung piece goes flat against the nearest wall and turns to face away from it.
  */
 export function settle(
   inst: FurnitureInstance,
@@ -230,6 +251,18 @@ export function settle(
   z = inst.position[2]
 ): { inst: FurnitureInstance; blockedBy: string | null } {
   const { width, depth, height } = dimensionsOf(item, inst);
+  if (item.mount === 'wall') {
+    const spot = nearestWallSpot(x, z, inst.position[1], { width, depth, height }, plan);
+    if (spot) {
+      const hung: FurnitureInstance = {
+        ...inst,
+        rotationY: spot.rotationY,
+        position: [spot.x, inst.position[1], spot.z],
+      };
+      const y = clamp(inst.position[1], 0, maxElevation(item, hung));
+      return { inst: { ...hung, position: [spot.x, y, spot.z] }, blockedBy: null };
+    }
+  }
   const clamped = clampFurniturePosition(
     x,
     z,
@@ -270,6 +303,12 @@ export function resized(
     if (range && value !== undefined && Number.isFinite(value)) {
       size[axis] = clamp(value, range[0], range[1]);
     }
+  }
+  if (item.mount === 'wall' && size.width !== undefined) {
+    // Stop at the end of this wall instead of jumping to a longer one
+    const [x, y, z] = inst.position;
+    const room = nearestWallSpot(x, z, y, dimensionsOf(item, inst), plan)?.room;
+    if (room !== undefined) size.width = Math.min(size.width, Math.floor(room * 1000) / 1000);
   }
   return grown(inst, { ...inst, size }, item, plan);
 }

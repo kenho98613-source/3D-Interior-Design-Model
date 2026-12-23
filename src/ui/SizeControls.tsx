@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { bodyDimensionsOf, sizeLimitsOf } from '../furniture/placement';
+import { bodyDimensionsOf, maxElevation, sizeLimitsOf } from '../furniture/placement';
+import { windowsBehind } from '../furniture/wallMount';
 import { useModelStore } from '../store/useModelStore';
 import type {
   FurnitureCatalogItem,
@@ -111,6 +112,7 @@ export const SizeControls: React.FC<{
   item: FurnitureCatalogItem;
 }> = ({ instance, item }) => {
   const resizeFurniture = useModelStore((s) => s.resizeFurniture);
+  const setFurnitureElevation = useModelStore((s) => s.setFurnitureElevation);
   /** Whether the current gesture already has its undo step */
   const gestureSavedRef = useRef(false);
 
@@ -124,6 +126,13 @@ export const SizeControls: React.FC<{
     resizeFurniture(instance.instanceId, { [axis]: mm / 1000 }, !gestureSavedRef.current);
     gestureSavedRef.current = true;
   };
+  const elevation = instance.position[1];
+  const raise = (mm: number) => {
+    if (mm === toMm(elevation)) return;
+    setFurnitureElevation(instance.instanceId, mm / 1000, !gestureSavedRef.current);
+    gestureSavedRef.current = true;
+  };
+  const covered = item.mount === 'wall' ? windowsBehind(instance.position, dims) : [];
   const endGesture = () => {
     gestureSavedRef.current = false;
   };
@@ -148,6 +157,28 @@ export const SizeControls: React.FC<{
         )}
       </div>
       <div className="space-y-2">
+        {item.mount === 'wall' && (
+          <div>
+            <SizeRow
+              key={`${instance.instanceId}-elevation`}
+              label="離地高度（櫃底）"
+              valueMm={toMm(elevation)}
+              minMm={0}
+              maxMm={toMm(maxElevation(item, instance))}
+              disabled={locked}
+              onChange={raise}
+              onGestureEnd={endGesture}
+            />
+            <p className="mt-1 text-[10.5px] tabular-nums text-cream-taupe">
+              頂部離地 {toMm(elevation + dims.height).toLocaleString('en-US')} mm
+            </p>
+            {covered.length > 0 && (
+              <p role="status" className="mt-1 text-[10.5px] font-semibold text-red-700">
+                擋住窗 {covered.join('、')}，請移開或者改高度。
+              </p>
+            )}
+          </div>
+        )}
         {AXES.map(({ axis, label }) => {
           const range = limits[axis];
           if (!range) {
@@ -179,7 +210,9 @@ export const SizeControls: React.FC<{
         <p className="mt-2 text-[10.5px] leading-relaxed text-cream-taupe">
           {item.mount === 'ceiling'
             ? '櫃頂永遠緊貼天花，改高度只會改變櫃底離地高度。'
-            : '貼地到頂，高度永遠跟天花高度。'}
+            : item.mount === 'wall'
+              ? '永遠貼住牆身。拖去另一幅牆會自動轉向；闊度最多去到牆尾或門邊。'
+              : '貼地到頂，高度永遠跟天花高度。'}
         </p>
       )}
     </section>

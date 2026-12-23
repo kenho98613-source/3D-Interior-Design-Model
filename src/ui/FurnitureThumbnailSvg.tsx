@@ -229,7 +229,7 @@ export const FurnitureThumbnailSvg: React.FC<FurnitureThumbnailSvgProps> = ({
       <svg viewBox="0 0 96 68" fill="none" className={className} aria-hidden="true">
         {hung ? (
           <path d="M8 7 H88" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
-        ) : (
+        ) : generatorKey.startsWith('wall_') ? null : (
           <ellipse cx="48" cy="60" rx="33" ry="3.5" fill={shadow} />
         )}
         {builtInDrawing(colorHex, widthM)}

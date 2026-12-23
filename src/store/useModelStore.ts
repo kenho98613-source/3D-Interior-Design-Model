@@ -136,14 +136,14 @@ export const DEFAULT_PLUGINS: FurniturePlugin[] = [
   },
   {
     id: 'plugin-joinery',
-    name: 'Table Cabinets, Shelving & Desk Units',
-    nameZh: '飯桌櫃、層板櫃及書台櫃插件包',
+    name: 'Table Cabinets, Wall Shelves & Desk Units',
+    nameZh: '飯桌櫃、掛牆層板及書台櫃插件包',
     version: '1.0.0',
     author: 'Ko Hei 304 Swarm Studio',
     sourceType: 'procedural',
     enabled: true,
     categories: ['dining', 'cabinet', 'desk'],
-    descriptionZh: '可收起及伸縮的飯桌連櫃、可選層數的層板櫃，以及頂櫃連書台，分到天花及半身款式。',
+    descriptionZh: '可收起及伸縮的飯桌連櫃、可調離地高度的長條掛牆層板，以及頂櫃連書台。',
   },
   {
     id: 'custom-glb-loader',
@@ -987,7 +987,7 @@ export const DEFAULT_CATALOG_ITEMS: FurnitureCatalogItem[] = [
 
 /** Height off the floor that a newly placed piece starts at. */
 function baseYOf(item: FurnitureCatalogItem): number {
-  return item.id === 'tv-floating-rounded' ? FLOATING_TV_BASE_Y : 0;
+  return item.id === 'tv-floating-rounded' ? FLOATING_TV_BASE_Y : (item.elevation ?? 0);
 }
 
 /** Keep a piece out of the walls, at its right height, and in the room it now stands in. */
@@ -1129,6 +1129,8 @@ interface ModelStoreState {
     patch: Partial<FurnitureDimensions> | null,
     commitHistory?: boolean
   ) => void;
+  /** Height of the underside of a wall-hung piece off the floor, in metres */
+  setFurnitureElevation: (instanceId: string, metres: number, commitHistory?: boolean) => void;
   /** Change an option such as the number of shelves, or open and close a table */
   setFurnitureOption: (instanceId: string, optionId: string, value: number) => void;
   updateFurnitureColor: (instanceId: string, colorHex: string) => void;
@@ -1427,7 +1429,9 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     const newItem = state.catalogItems.find((c) => c.id === newCatalogId);
     if (!target || !newItem) return;
 
-    // The new model brings its own sizes and height off the floor
+    // The new model brings its own sizes and height off the floor, except from shelf to shelf
+    const oldItem = state.catalogItems.find((c) => c.id === target.catalogId);
+    const keepsHeight = oldItem?.mount === 'wall' && newItem.mount === 'wall';
     const swapped = place(
       {
         ...target,
@@ -1435,7 +1439,11 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
         colorHex: newItem.defaultColor,
         size: undefined,
         options: undefined,
-        position: [target.position[0], baseYOf(newItem), target.position[2]],
+        position: [
+          target.position[0],
+          keepsHeight ? target.position[1] : baseYOf(newItem),
+          target.position[2],
+        ],
       },
       newItem,
       planFor(state.interior)
@@ -1530,6 +1538,21 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
           }
         : {}),
       furniture: state.furniture.map((f) => (f.instanceId === instanceId ? resizedInst : f)),
+    });
+  },
+
+  setFurnitureElevation: (instanceId, metres, commitHistory = false) => {
+    const state = get();
+    const target = state.furniture.find((f) => f.instanceId === instanceId);
+    if (!target || target.locked || !Number.isFinite(metres)) return;
+    const item = state.catalogItems.find((c) => c.id === target.catalogId);
+    if (item?.mount !== 'wall') return;
+
+    const [x, , z] = target.position;
+    const moved = place({ ...target, position: [x, metres, z] }, item, planFor(state.interior));
+    set({
+      ...(commitHistory ? { historyPast: historyWith(state), historyFuture: [] } : {}),
+      furniture: state.furniture.map((f) => (f.instanceId === instanceId ? moved : f)),
     });
   },
 
