@@ -207,7 +207,7 @@ export const BUILT_IN_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     sizeLimits: { width: [0.8, 1.1], depth: [0.3, 0.45] },
     swatches: [CREAM, GREIGE],
     generatorKey: 'entry_shoe_niche',
-    descriptionZh: '下層鞋櫃，中段淺橡木偷空格放鎖匙、銀包及出門雜物，內側設燈掣及 3000K 燈槽。燈掣位置為示意。',
+    descriptionZh: '下層鞋櫃，中段淺橡木偷空格放鎖匙、銀包及出門雜物，近大門的內側板設燈掣，頂部有 3000K 燈槽。燈掣位置為示意。',
     tags: ['玄關鞋櫃', '偷空格', '3000K燈光'],
   }),
   define({

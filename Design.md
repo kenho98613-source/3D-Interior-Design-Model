@@ -527,7 +527,7 @@ export interface PlacedFurnitureInstance {
 | 4 | **主人房榻榻米套房** | 420 mm 儲物地台（床褥頂 640 mm，低於 W1 窗台 780 mm）、兩級 140 mm 抽屜樓梯、北牆三門吊衣櫃、浴室牆電腦枱連 1,200 mm 吊櫃及 3000K 底燈、760 mm 高矮櫃梳妝台連拱形燈鏡 | `src/data/defaultLayout.ts` |
 | 5 | **開放工人區** | 沒有間牆、門或邊界框，東南方可自由擺放傢俬 | `src/data/framingPlan304.json` |
 | 6 | **只保留閣樓床** | 方案 A 及切換掣已移除。床板底淨高 1,450 mm，床板厚 90 mm，兩端及外側設護欄 | `src/plugins/expandedBuilders.ts` |
-| 7 | **玄關鞋櫃及床下衣櫃** | 入門左手邊為鞋櫃連淺橡木偷空格、燈掣及 3000K 燈槽；床下為 1,420 mm 高三門衣櫃，可獨立移動及調校闊度、深度 | `src/data/builtInCatalog.ts` |
+| 7 | **玄關鞋櫃及床下衣櫃** | 入門左手邊為鞋櫃連淺橡木偷空格及 3000K 燈槽，燈掣設於偷空格近大門（走廊牆）一側的內側板；床下為 1,420 mm 高三門衣櫃，可獨立移動及調校闊度、深度 | `src/data/builtInCatalog.ts` |
 | 8 | **度尺（參考 AutoCAD DI）** | 捕捉端點、中點、交點、垂直點及最近點並顯示標記；橡筋線及量度線不被傢俬遮擋；讀數包括距離、ΔX、ΔY、ΔZ 及角度。輸入 `DI` 開始，F3 開關捕捉，F8 或 Shift 正交，Esc 取消或結束 | `src/scene/measure/MeasureTool3D.tsx` |
 
 **使用時要知道：**

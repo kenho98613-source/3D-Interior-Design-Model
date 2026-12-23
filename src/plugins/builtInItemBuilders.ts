@@ -483,15 +483,17 @@ function buildEntryShoeNiche(item: FurnitureCatalogItem, colorHex: string): THRE
   addMesh(group, box(w, 0.024, d), wood, [0, h - 0.012, 0]);
   addLed(group, [w - 0.07, 0.008, 0.014], [0, h - 0.029, d / 2 - 0.05], 2.2);
 
-  // Light switches on the back wall of the niche, at the corridor-wall end
+  // Light switches on the niche's inner side panel at the corridor-wall end, by the front door
   const backZ = -d / 2 + 0.016;
-  const plateX = -w / 2 + 0.15;
-  addMesh(group, box(0.146, 0.086, 0.008), makeMat('#FBF9F5', 0.35), [plateX, 1.2, backZ]);
+  const switchX = -w / 2 + side + 0.004;
+  const switchY = 1.22;
+  const switchZ = 0.02;
+  addMesh(group, box(0.008, 0.086, 0.146), makeMat('#FBF9F5', 0.35), [switchX, switchY, switchZ]);
   for (let i = 0; i < 3; i++) {
-    addMesh(group, box(0.036, 0.062, 0.006), makeMat('#EDE8E0', 0.3), [
-      plateX + (i - 1) * 0.042,
-      1.2,
-      backZ + 0.005,
+    addMesh(group, box(0.006, 0.062, 0.036), makeMat('#EDE8E0', 0.3), [
+      switchX + 0.005,
+      switchY,
+      switchZ + (i - 1) * 0.042,
     ]);
   }
 
