@@ -8,7 +8,7 @@ import {
 } from '../store/useModelStore';
 import { doorStyleOf } from '../data/doorStyles';
 import { DOOR_COLOURS } from '../export/floorPlan';
-import { sizedItem } from '../furniture/placement';
+import { isHung as hangs, sizedItem } from '../furniture/placement';
 import { doorSymbol } from '../interior/doorSymbol';
 import type { DoorOpening, RoomId, Vec2Tuple } from '../types/model';
 
@@ -126,7 +126,7 @@ export const MiniMap2D: React.FC = () => {
           const item = catalogById.get(inst.catalogId);
           return item ? [{ inst, item: sizedItem(item, inst) }] : [];
         })
-        .sort((a, b) => Number(a.item.mount === 'ceiling') - Number(b.item.mount === 'ceiling')),
+        .sort((a, b) => Number(hangs(a.item)) - Number(hangs(b.item))),
     [furniture, catalogById]
   );
 
@@ -390,7 +390,7 @@ export const MiniMap2D: React.FC = () => {
               {floorFirst.map(({ inst, item }) => {
                 const isSelected = inst.instanceId === selectedFurnitureId;
                 const isRug = item.category === 'rug';
-                const isHung = item.mount === 'ceiling';
+                const isHung = hangs(item);
                 const isRound =
                   item.generatorKey === 'rug_round' ||
                   item.generatorKey === 'table_pedestal' ||
@@ -430,6 +430,13 @@ export const MiniMap2D: React.FC = () => {
                         strokeWidth={isSelected ? 0.08 : 0.035}
                       />
                     )}
+                    {item.reach ? (
+                      <path
+                        d={`M${-w / 2} ${d / 2 - item.reach} H${w / 2}`}
+                        stroke="#6E5C4D"
+                        strokeWidth={0.035}
+                      />
+                    ) : null}
                   </g>
                 );
               })}

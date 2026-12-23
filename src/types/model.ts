@@ -303,13 +303,36 @@ export interface FurnitureDimensions {
  * How a piece is fixed vertically:
  * - `ceiling`: hangs from the ceiling with nothing below it; its top always touches the ceiling
  * - `floor-to-ceiling`: stands on the floor; its height always follows the ceiling
+ * - `wall`: screwed to a wall at a height the user chooses; it always faces away from that wall
  */
-export type FurnitureMount = 'ceiling' | 'floor-to-ceiling';
+export type FurnitureMount = 'ceiling' | 'floor-to-ceiling' | 'wall';
 
 /** [min, max] in metres for each size the user may change; a missing axis is fixed. */
 export type SizeLimits = {
   readonly [axis in keyof FurnitureDimensions]?: readonly [number, number];
 };
+
+interface ItemOptionBase {
+  readonly id: string;
+  readonly labelZh: string;
+  readonly default: number;
+}
+
+/** Something besides size and colour that the user may change on a placed piece */
+export type ItemOption =
+  /** A whole number, such as how many shelves; `noteZh` tells what the number means in practice */
+  | (ItemOptionBase & {
+      readonly kind: 'count';
+      readonly unitZh: string;
+      readonly min: number;
+      readonly max: number;
+      readonly noteZh?: (body: FurnitureDimensions, value: number) => string;
+    })
+  /** One of a few states, stored by index. `reach` is how far that state sticks out in front, in metres. */
+  | (ItemOptionBase & {
+      readonly kind: 'choice';
+      readonly choices: readonly { readonly labelZh: string; readonly reach?: number }[];
+    });
 
 export interface FurnitureCatalogItem {
   readonly id: string;
@@ -320,7 +343,16 @@ export interface FurnitureCatalogItem {
   readonly roomHint: RoomId;
   readonly dimensions: FurnitureDimensions;
   readonly mount?: FurnitureMount;
+  /** Height of the underside off the floor when a wall-hung piece is first placed, in metres */
+  readonly elevation?: number;
   readonly sizeLimits?: SizeLimits;
+  readonly options?: readonly ItemOption[];
+  /** Set only on a placed piece, by `sizedItem`: the value of every option */
+  readonly optionValues?: Readonly<Record<string, number>>;
+  /** Set only on a placed piece: the part of its depth that is an opened table, not cabinet */
+  readonly reach?: number;
+  /** Set only on a placed wall shelf: room above it for things, up to 0.3 m */
+  readonly headroom?: number;
   readonly defaultColor: string;
   readonly swatches: readonly FurnitureMaterialSwatch[];
   readonly estimatedPriceHKD: readonly [number, number];
@@ -353,6 +385,8 @@ export interface FurnitureInstance {
   readonly colorHex: string;
   /** Sizes the user changed, in metres; the rest come from the catalog item */
   readonly size?: Partial<FurnitureDimensions>;
+  /** Options the user changed; the rest have the default of the catalog item */
+  readonly options?: Readonly<Record<string, number>>;
   readonly scale?: number;
   readonly locked?: boolean;
 }

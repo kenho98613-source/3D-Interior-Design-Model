@@ -1,4 +1,4 @@
-import { sizedItem } from '../furniture/placement';
+import { bodyDimensionsOf, sizedItem } from '../furniture/placement';
 import type {
   FramingPlanSpec,
   FurnitureCatalogItem,
@@ -39,7 +39,7 @@ export interface BomLine {
   item: FurnitureCatalogItem | undefined;
   colorHex: string;
   instances: FurnitureInstance[];
-  /** Real size in mm, including the instance scale */
+  /** Real size in mm with any table closed, including the instance scale */
   sizeMm: { width: number; depth: number; height: number } | null;
   /** [low, high] unit price in HKD, or null when no price has been set */
   unitPriceHKD: readonly [number, number] | null;
@@ -59,13 +59,16 @@ export function buildBomLines(
     return item && sizedItem(item, inst);
   };
   for (const inst of furniture) {
-    const dims = sized(inst)?.dimensions;
+    const item = sized(inst);
+    const dims = item?.dimensions;
     const key = [
       inst.roomId,
       inst.catalogId,
       inst.colorHex.toLowerCase(),
       inst.scale ?? 1,
       ...(dims ? [dims.width, dims.depth, dims.height] : []),
+      ...Object.values(item?.optionValues ?? {}),
+      ...(item?.mount === 'wall' ? [Math.round(inst.position[1] * 1000)] : []),
     ].join('|');
     const group = groups.get(key);
     if (group) group.push(inst);
@@ -78,6 +81,7 @@ export function buildBomLines(
     .map((instances, index) => {
       const { roomId, catalogId, colorHex, scale = 1 } = instances[0];
       const item = sized(instances[0]);
+      const body = item && bodyDimensionsOf(catalogById.get(catalogId)!, instances[0]);
       const toMm = (m: number) => Math.round(m * scale * 1000);
       return {
         no: index + 1,
@@ -86,17 +90,30 @@ export function buildBomLines(
         item,
         colorHex,
         instances,
-        sizeMm: item
+        sizeMm: body
           ? {
-              width: toMm(item.dimensions.width),
-              depth: toMm(item.dimensions.depth),
-              height: toMm(item.dimensions.height),
+              width: toMm(body.width),
+              depth: toMm(body.depth),
+              height: toMm(body.height),
             }
           : null,
         // Custom items are registered with [0, 0], which means "no price yet", not free.
         unitPriceHKD: item && item.estimatedPriceHKD[1] > 0 ? item.estimatedPriceHKD : null,
       };
     });
+}
+
+/** The height on the wall and the chosen options in words, such as 「層板層數：5 層」 */
+function optionNote(item: FurnitureCatalogItem, inst: FurnitureInstance): string {
+  const height =
+    item.mount === 'wall' ? [`櫃底離地：${Math.round(inst.position[1] * 1000)} mm`] : [];
+  const chosen = (item.options ?? []).map((option) => {
+      const value = item.optionValues?.[option.id] ?? option.default;
+      const words =
+        option.kind === 'count' ? `${value} ${option.unitZh}` : option.choices[value].labelZh;
+      return `${option.labelZh}：${words}`;
+    });
+  return [...height, ...chosen].join('；');
 }
 
 function csvCell(value: string | number): string {
@@ -152,7 +169,7 @@ export function buildBomCsv(lines: readonly BomLine[], plan: FramingPlanSpec): s
       price ? price[0] * qty : UNPRICED,
       price ? price[1] * qty : UNPRICED,
       line.catalogId,
-      line.item ? '' : '佈局檔案引用的型號不在目前 Catalog 內，畫面亦不會顯示',
+      line.item ? optionNote(line.item, line.instances[0]) : '佈局檔案引用的型號不在目前 Catalog 內，畫面亦不會顯示',
     ]);
   }
 

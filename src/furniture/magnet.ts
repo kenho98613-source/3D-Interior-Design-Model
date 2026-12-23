@@ -7,7 +7,14 @@ import { dimensionsOf } from './placement';
  */
 
 const REACH_M = 0.04;
-const CABINETS: ReadonlySet<FurnitureCategory> = new Set(['cabinet', 'tv_console', 'tv', 'wardrobe']);
+const CABINETS: ReadonlySet<FurnitureCategory> = new Set([
+  'cabinet',
+  'tv_console',
+  'tv',
+  'wardrobe',
+  'desk',
+  'dining',
+]);
 
 interface Box {
   x: number;

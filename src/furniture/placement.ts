@@ -1,9 +1,11 @@
 import { FRAMING_PLAN, SURVEY } from '../data/plan';
+import { nearestWallSpot } from './wallMount';
 import type {
   FurnitureCatalogItem,
   FurnitureDimensions,
   FramingPlanSpec,
   FurnitureInstance,
+  ItemOption,
   SizeLimits,
 } from '../types/model';
 
@@ -27,6 +29,17 @@ export function sizeLimitsOf(item: FurnitureCatalogItem): SizeLimits | null {
   if (item.sizeLimits) return item.sizeLimits;
   if (item.category !== 'wardrobe') return null;
   return item.mount ? WARDROBE_LIMITS : { ...WARDROBE_LIMITS, height: [0.3, 2.5] };
+}
+
+/** Whether the piece hangs with free floor under it */
+export const isHung = (item: Pick<FurnitureCatalogItem, 'mount'>): boolean =>
+  item.mount === 'ceiling' || item.mount === 'wall';
+
+/** Highest the underside of a wall-hung piece can be */
+export function maxElevation(item: FurnitureCatalogItem, inst: Pose): number {
+  const { width, depth, height } = dimensionsOf(item, inst);
+  const [x, , z] = inst.position;
+  return Math.max(0, ceilingHeightOver(x, z, width, depth, inst.rotationY) - height);
 }
 
 /** Half extents of the axis-aligned box around a rotated footprint. */
@@ -56,10 +69,36 @@ export function ceilingHeightOver(
   return underBeam ? netCeilingHeightM - SURVEY.beamDropM : netCeilingHeightM;
 }
 
-type Pose = Pick<FurnitureInstance, 'position' | 'rotationY' | 'size'>;
+type Pose = Pick<FurnitureInstance, 'position' | 'rotationY' | 'size' | 'options'>;
 
-/** Real size of a placed piece, before `scale`. */
+/** Lowest and highest value an option can have */
+export const optionRange = (option: ItemOption): readonly [number, number] =>
+  option.kind === 'count' ? [option.min, option.max] : [0, option.choices.length - 1];
+
+/** The value of an option on a placed piece. */
+export function optionValueOf(option: ItemOption, inst: Pick<FurnitureInstance, 'options'>): number {
+  const custom = inst.options?.[option.id];
+  return custom === undefined ? option.default : clamp(Math.round(custom), ...optionRange(option));
+}
+
+/** How far an opened table stands out in front of its cabinet. */
+export function reachOf(item: FurnitureCatalogItem, inst: Pick<FurnitureInstance, 'options'>): number {
+  return (item.options ?? []).reduce(
+    (sum, option) =>
+      option.kind === 'choice' ? sum + (option.choices[optionValueOf(option, inst)].reach ?? 0) : sum,
+    0
+  );
+}
+
+/** Real size of a placed piece on the floor, with its table opened out, before `scale`. */
 export function dimensionsOf(item: FurnitureCatalogItem, inst: Pose): FurnitureDimensions {
+  const body = bodyDimensionsOf(item, inst);
+  const reach = reachOf(item, inst);
+  return reach > 0 ? { ...body, depth: body.depth + reach } : body;
+}
+
+/** Real size of the piece itself: what a joiner builds, and what the size sliders change. */
+export function bodyDimensionsOf(item: FurnitureCatalogItem, inst: Pose): FurnitureDimensions {
   const limits = sizeLimitsOf(item);
   const pick = (axis: Axis) => {
     const range = limits?.[axis];
@@ -70,18 +109,44 @@ export function dimensionsOf(item: FurnitureCatalogItem, inst: Pose): FurnitureD
   const depth = pick('depth');
   const height =
     item.mount === 'floor-to-ceiling'
-      ? ceilingHeightOver(inst.position[0], inst.position[2], width, depth, inst.rotationY)
+      ? ceilingOverBody(item, inst, width, depth)
       : pick('height');
   return { width, depth, height };
 }
 
-/** The catalog item with its dimensions replaced by the real size of this piece. */
+/** Clear height over the cabinet alone: a table that opens under a beam does not lower it. */
+function ceilingOverBody(item: FurnitureCatalogItem, inst: Pose, width: number, depth: number) {
+  const back = reachOf(item, inst) / 2;
+  return ceilingHeightOver(
+    inst.position[0] - Math.sin(inst.rotationY) * back,
+    inst.position[2] - Math.cos(inst.rotationY) * back,
+    width,
+    depth,
+    inst.rotationY
+  );
+}
+
+/** Room above a wall-hung piece in steps of 50 mm, so that its model is not rebuilt all the time */
+export function headroomOf(item: FurnitureCatalogItem, inst: Pose): number | undefined {
+  if (item.mount !== 'wall') return undefined;
+  const room = maxElevation(item, inst) - inst.position[1];
+  return clamp(Math.floor(room / 0.05 + 0.001) * 0.05, 0, 0.3);
+}
+
+/** The catalog item with its dimensions and options replaced by those of this piece. */
 export function sizedItem(item: FurnitureCatalogItem, inst: Pose): FurnitureCatalogItem {
   const dimensions = dimensionsOf(item, inst);
   const same = (['width', 'depth', 'height'] as const).every(
     (axis) => dimensions[axis] === item.dimensions[axis]
   );
-  return same ? item : { ...item, dimensions };
+  if (!item.options && !item.mount) return same ? item : { ...item, dimensions };
+  return {
+    ...item,
+    dimensions,
+    reach: reachOf(item, inst),
+    headroom: headroomOf(item, inst),
+    optionValues: Object.fromEntries((item.options ?? []).map((o) => [o.id, optionValueOf(o, inst)])),
+  };
 }
 
 interface Region {
@@ -176,6 +241,7 @@ export function clampFurniturePosition(
 /**
  * Apply a wished position to a piece: `plan` holds the walls as they stand now. Keep it out of the walls, and put it at the right height
  * (against the ceiling for hanging cabinets, inside the TV wall for the floating console).
+ * A wall-hung piece goes flat against the nearest wall and turns to face away from it.
  */
 export function settle(
   inst: FurnitureInstance,
@@ -185,6 +251,18 @@ export function settle(
   z = inst.position[2]
 ): { inst: FurnitureInstance; blockedBy: string | null } {
   const { width, depth, height } = dimensionsOf(item, inst);
+  if (item.mount === 'wall') {
+    const spot = nearestWallSpot(x, z, inst.position[1], { width, depth, height }, plan);
+    if (spot) {
+      const hung: FurnitureInstance = {
+        ...inst,
+        rotationY: spot.rotationY,
+        position: [spot.x, inst.position[1], spot.z],
+      };
+      const y = clamp(inst.position[1], 0, maxElevation(item, hung));
+      return { inst: { ...hung, position: [spot.x, y, spot.z] }, blockedBy: null };
+    }
+  }
   const clamped = clampFurniturePosition(
     x,
     z,
@@ -226,7 +304,22 @@ export function resized(
       size[axis] = clamp(value, range[0], range[1]);
     }
   }
-  const next = { ...inst, size };
+  if (item.mount === 'wall' && size.width !== undefined) {
+    // Stop at the end of this wall instead of jumping to a longer one
+    const [x, y, z] = inst.position;
+    const room = nearestWallSpot(x, z, y, dimensionsOf(item, inst), plan)?.room;
+    if (room !== undefined) size.width = Math.min(size.width, Math.floor(room * 1000) / 1000);
+  }
+  return grown(inst, { ...inst, size }, item, plan);
+}
+
+/** `next` is `inst` with another depth: put it where its back stays in the same place. */
+function grown(
+  inst: FurnitureInstance,
+  next: FurnitureInstance,
+  item: FurnitureCatalogItem,
+  plan: FramingPlanSpec
+): FurnitureInstance {
   const grow = (dimensionsOf(item, next).depth - dimensionsOf(item, inst).depth) / 2;
   return settle(
     next,
@@ -235,4 +328,27 @@ export function resized(
     inst.position[0] + Math.sin(inst.rotationY) * grow,
     inst.position[2] + Math.cos(inst.rotationY) * grow
   ).inst;
+}
+
+/**
+ * Change an option. A table that opens may push its cabinet back to stay clear of the wall in
+ * front; null means there is not enough room for it even then.
+ */
+export function withOption(
+  inst: FurnitureInstance,
+  item: FurnitureCatalogItem,
+  plan: FramingPlanSpec,
+  optionId: string,
+  value: number
+): FurnitureInstance | null {
+  const option = item.options?.find((o) => o.id === optionId);
+  if (!option || !Number.isFinite(value)) return inst;
+  const options = { ...inst.options, [optionId]: clamp(Math.round(value), ...optionRange(option)) };
+  const next = grown(inst, { ...inst, options }, item, plan);
+  if (reachOf(item, next) <= reachOf(item, inst)) return next;
+  // A place that is really clear does not move again
+  const again = settle(next, item, plan).inst.position;
+  const clear =
+    Math.abs(again[0] - next.position[0]) < 0.005 && Math.abs(again[2] - next.position[2]) < 0.005;
+  return clear ? next : null;
 }
