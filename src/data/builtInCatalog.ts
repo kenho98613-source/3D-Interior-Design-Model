@@ -44,7 +44,7 @@ export const BUILT_IN_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     dimensions: { width: 0.55, depth: 0.56, height: 1.75 },
     swatches: [CREAM, GREIGE],
     generatorKey: 'fridge_slim',
-    descriptionZh: '550 mm 窄身雙門雪櫃，剛好放入廚房原有的雪櫃位。尺寸為示意，買機前請對照型號。',
+    descriptionZh: '550 mm 窄身雙門雪櫃，可放大門入口右邊；放回廚房轉角時，轉角櫃會自動讓位。尺寸為示意，買機前請對照型號。',
     tags: ['雪櫃', '冰箱', '廚房'],
   }),
   define({
@@ -57,7 +57,7 @@ export const BUILT_IN_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     dimensions: { width: 0.7, depth: 0.7, height: 1.8 },
     swatches: [CREAM, GREIGE],
     generatorKey: 'fridge_french',
-    descriptionZh: '上層對開門、下層大冰格抽屜。機身較闊，廚房雪櫃位放不下，適合客飯廳。',
+    descriptionZh: '上層對開門、下層大冰格抽屜。機身較闊，廚房轉角放不下，適合客飯廳。',
     tags: ['雪櫃', '冰箱', '大容量'],
   }),
   define({

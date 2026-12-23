@@ -18,6 +18,8 @@ export interface ArchitectureTextures {
   terrazzoTileMap: THREE.CanvasTexture;
   terrazzoTileBump: THREE.CanvasTexture;
   kitchenWallTileMap: THREE.CanvasTexture;
+  /** White marble; one repeat is one metre when UVs are in metres */
+  marbleMap: THREE.CanvasTexture;
   reededGlassAlpha: THREE.CanvasTexture;
   reededGlassBump: THREE.CanvasTexture;
   loftArtMap: THREE.CanvasTexture;
@@ -367,6 +369,35 @@ function buildTerrazzoTileTextures(): {
   };
 }
 
+/** White marble with soft grey veins running diagonally */
+function buildMarbleTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const [canvas, ctx] = createCanvas(size, size);
+  const rand = seededRand(1804);
+  ctx.fillStyle = '#F8F7F5';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 16; i++) {
+    const main = i % 4 === 0;
+    let x = rand() * size * 1.6 - size * 0.5;
+    let y = -10;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    while (y < size + 10) {
+      x += 10 + rand() * 26 - (rand() > 0.8 ? 30 : 0);
+      y += 14 + rand() * 24;
+      ctx.lineTo(x, y);
+    }
+    // A wide faint pass under a thin one gives the vein its soft edge
+    ctx.strokeStyle = main ? 'rgba(150, 148, 146, 0.12)' : 'rgba(165, 162, 158, 0.07)';
+    ctx.lineWidth = main ? 14 : 8;
+    ctx.stroke();
+    ctx.strokeStyle = main ? 'rgba(128, 126, 125, 0.42)' : 'rgba(150, 147, 144, 0.25)';
+    ctx.lineWidth = main ? 1.8 : 1;
+    ctx.stroke();
+  }
+  return configureTexture(canvas, 1, 1);
+}
+
 /** Reeded (fluted) glass vertical stripe alpha & bump textures */
 function buildReededGlassTextures(): { alpha: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
   const w = 256;
@@ -506,6 +537,7 @@ export function getArchitectureTextures(): ArchitectureTextures {
     terrazzoTileMap: terrazzo.floorMap,
     terrazzoTileBump: terrazzo.floorBump,
     kitchenWallTileMap: terrazzo.wallMap,
+    marbleMap: buildMarbleTexture(),
     reededGlassAlpha: reeded.alpha,
     reededGlassBump: reeded.bump,
     loftArtMap: art.loftArt,
