@@ -25,18 +25,34 @@ export const VANITY = {
   bottomY: 0.34,
   slabT: 0.03,
   topY: 0.74,
+  /** Off centre, so that whoever stands at the basin is clear of the toilet */
+  basinX: 3.65,
+} as const;
+
+/** Mirror cabinet over the deep part of the basin unit only; the wall nearest the door stays bare */
+export const MIRROR_CABINET = {
+  minX: VANITY.minX,
+  maxX: VANITY.stepX,
+  depth: 0.1,
+  /** Clear of the tap */
+  bottomY: 1.08,
+  topY: 2.1,
 } as const;
 
 /** Between the north wall and the glass screen, from the west wall to the east wall */
 export const SHOWER = {
-  screenZ: 0.72,
-  glassH: 2.05,
-  /** The sliding panel covers the west part, the fixed one stands beside the toilet */
-  fixedFromX: 3.7,
+  /** Leaves 600 mm clear between the north wall and the glass */
+  screenZ: 0.64,
+  /** Raised floor, and the water stop along its edge that the glass stands on */
+  floorY: 0.1,
+  curbTopY: 0.15,
+  glassTopY: 2.1,
+  /** The fixed panel stands beside the toilet; the sliding one covers the rest, up to the east wall */
+  fixedToX: 3.7,
 } as const;
 
-/** Close-coupled toilet with its back to the east wall, facing west */
-export const TOILET = { z: 0.945, depth: 0.6 } as const;
+/** Close-coupled toilet with its back to the west wall, facing east, between the shower and the basin unit */
+export const TOILET = { z: 1.05, depth: 0.6 } as const;
 
 /** Tiles on the east wall stop at the frame of the bathroom door */
 const door = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_BATH')!;

@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
-import { BATH, BATH_DOOR, SHOWER, TOILET, VANITY } from '../../data/bathroom';
+import { BATH, BATH_DOOR, MIRROR_CABINET, SHOWER, TOILET, VANITY } from '../../data/bathroom';
 import { FRAMING_PLAN } from '../../data/plan';
 import { useArchitectureTextures } from './materials';
 import { WallMaterial } from './WallMaterial';
@@ -71,26 +71,36 @@ const BathTiles: React.FC = () => {
   );
 };
 
-/** Straight glass screen across the room: a panel that slides, and a fixed one beside the toilet */
+/** Raised shower floor behind a water stop and a straight glass screen: one fixed panel, one that slides */
 const Shower: React.FC = () => {
-  const { screenZ, glassH, fixedFromX } = SHOWER;
-  const curbH = 0.05;
-  const top = curbH + glassH;
+  const { terrazzoTileMap } = useArchitectureTextures();
+  const { screenZ, floorY, curbTopY, glassTopY, fixedToX } = SHOWER;
+  const slideZ = screenZ - 0.022;
   const panels = [
-    { x: [fixedFromX, BATH.maxX], z: screenZ },
-    { x: [BATH.minX + 0.012, fixedFromX + 0.05], z: screenZ - 0.022 },
+    { x: [BATH.minX, fixedToX], z: screenZ },
+    { x: [fixedToX - 0.05, BATH.maxX - 0.012], z: slideZ },
   ] as const;
   const riserX = BATH.maxX - 0.035;
   const headX = BATH.maxX - 0.32;
+  const headY = floorY + 2.1;
   const midZ = (BATH.minZ + screenZ) / 2;
+  // Tiles of the same size as on the rest of the floor, which repeats 3 times over 1.47 x 2 m
+  const floorMap = useMemo(() => {
+    const map = terrazzoTileMap.clone();
+    map.repeat.set(((BATH.maxX - BATH.minX) * 3) / 1.47, ((screenZ - BATH.minZ) * 3) / 2);
+    return map;
+  }, [terrazzoTileMap, screenZ]);
   return (
     <group name="bath-shower">
-      <Block x={[BATH.minX, BATH.maxX]} y={[0, curbH]} z={[screenZ - 0.045, screenZ + 0.02]}>
+      <Block x={[BATH.minX, BATH.maxX]} y={[0, floorY]} z={[BATH.minZ, screenZ - 0.045]}>
+        <meshStandardMaterial map={floorMap} color="#F2ECE4" roughness={0.5} />
+      </Block>
+      <Block x={[BATH.minX, BATH.maxX]} y={[0, curbTopY]} z={[screenZ - 0.045, screenZ + 0.02]} shadows>
         <meshStandardMaterial color="#DDD6CC" roughness={0.45} />
       </Block>
       {panels.map(({ x, z }) => (
-        <mesh key={z} position={[(x[0] + x[1]) / 2, (curbH + top) / 2, z]} userData={{ showerGlass: true }}>
-          <boxGeometry args={[x[1] - x[0], glassH, 0.01]} />
+        <mesh key={z} position={[(x[0] + x[1]) / 2, (curbTopY + glassTopY) / 2, z]} userData={{ showerGlass: true }}>
+          <boxGeometry args={[x[1] - x[0], glassTopY - curbTopY, 0.01]} />
           <meshPhysicalMaterial
             color="#F4F8F7"
             transparent
@@ -101,33 +111,33 @@ const Shower: React.FC = () => {
           />
         </mesh>
       ))}
-      <Block x={[BATH.minX, BATH.maxX]} y={[top - 0.005, top + 0.03]} z={[screenZ - 0.034, screenZ + 0.012]}>
+      <Block x={[BATH.minX, BATH.maxX]} y={[glassTopY - 0.005, glassTopY + 0.03]} z={[screenZ - 0.034, screenZ + 0.012]}>
         <Champagne />
       </Block>
       {/* Pull of the sliding panel, on both faces */}
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[BATH.minX + 0.08, 1.05, screenZ - 0.022 + s * 0.013]}>
+        <mesh key={s} position={[BATH.maxX - 0.08, 1.1, slideZ + s * 0.013]}>
           <boxGeometry args={[0.018, 0.36, 0.016]} />
           <Champagne />
         </mesh>
       ))}
       {/* Floor drain, riser, arm, rain head and mixer */}
-      <Block x={[headX - 0.31, headX + 0.24]} y={[0.005, 0.011]} z={[0.05, 0.12]}>
+      <Block x={[headX - 0.31, headX + 0.24]} y={[floorY, floorY + 0.004]} z={[0.05, 0.12]}>
         <meshStandardMaterial color="#B4AFA8" roughness={0.3} metalness={0.75} />
       </Block>
-      <mesh position={[riserX, 1.56, midZ]}>
-        <cylinderGeometry args={[0.01, 0.01, 1.14, 10]} />
+      <mesh position={[riserX, (1.1 + headY) / 2, midZ]}>
+        <cylinderGeometry args={[0.01, 0.01, headY - 1.1, 10]} />
         <Champagne />
       </mesh>
-      <mesh position={[(riserX + headX) / 2, 2.12, midZ]} rotation={[0, 0, Math.PI / 2]}>
+      <mesh position={[(riserX + headX) / 2, headY, midZ]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[0.01, 0.01, riserX - headX, 10]} />
         <Champagne />
       </mesh>
-      <mesh position={[headX, 2.09, midZ]}>
+      <mesh position={[headX, headY - 0.03, midZ]}>
         <cylinderGeometry args={[0.11, 0.11, 0.016, 24]} />
         <Champagne />
       </mesh>
-      <mesh position={[riserX, 1.02, midZ]} rotation={[Math.PI / 2, 0, 0]}>
+      <mesh position={[riserX, 1.1, midZ]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.022, 0.022, 0.26, 14]} />
         <Champagne />
       </mesh>
@@ -137,7 +147,7 @@ const Shower: React.FC = () => {
 
 /** Close-coupled toilet; local +Z is its front */
 const Toilet: React.FC = () => (
-  <group name="bath-toilet" position={[BATH.maxX - TOILET.depth / 2, 0, TOILET.z]} rotation={[0, -Math.PI / 2, 0]}>
+  <group name="bath-toilet" position={[BATH.minX + TOILET.depth / 2, 0, TOILET.z]} rotation={[0, Math.PI / 2, 0]}>
     <RoundedBox args={[0.37, 0.78, 0.17]} radius={0.025} smoothness={3} position={[0, 0.39, -0.213]} castShadow>
       <meshStandardMaterial color="#F8F6F2" roughness={0.18} />
     </RoundedBox>
@@ -200,15 +210,14 @@ const VanitySlice: React.FC<{
   </mesh>
 );
 
-/** Basin unit hung on the south wall, with one marble top over both depths and a wall-wide mirror */
-const Vanity: React.FC<{ ledIntensity: number }> = ({ ledIntensity }) => {
+/** Basin unit hung on the south wall, with one marble top over both depths */
+const Vanity: React.FC = () => {
   const { marbleMap } = useArchitectureTextures();
-  const { minX, stepX, maxX, backZ, depth, bottomY, slabT, topY } = VANITY;
+  const { minX, stepX, backZ, depth, bottomY, slabT, topY, basinX } = VANITY;
   const cream = FRAMING_PLAN.stylePalette.cabinetCreamHex;
   const bodyTop = topY - slabT;
   const frontZ = backZ - depth;
-  const basinX = (minX + stepX) / 2;
-  const mirror = { x: [minX + 0.04, maxX - 0.04], y: [topY + 0.21, 2.1] } as const;
+  const midX = (minX + stepX) / 2;
   return (
     <group name="bath-vanity">
       {/* Fronts stop short of the top: the shadow gap is for opening them */}
@@ -219,7 +228,7 @@ const Vanity: React.FC<{ ledIntensity: number }> = ({ ledIntensity }) => {
         <meshStandardMaterial color={cream} roughness={0.4} />
       </VanitySlice>
       {/* Gap between the two doors of the deep part */}
-      <Block x={[basinX - 0.002, basinX + 0.002]} y={[bottomY, bodyTop - 0.018]} z={[frontZ + 0.011, frontZ + 0.02]}>
+      <Block x={[midX - 0.002, midX + 0.002]} y={[bottomY, bodyTop - 0.018]} z={[frontZ + 0.011, frontZ + 0.02]}>
         <meshStandardMaterial color="#B9AE9F" roughness={0.75} />
       </Block>
       <VanitySlice outline={VANITY_OUTLINES.slab} y={[bodyTop, topY]}>
@@ -248,12 +257,33 @@ const Vanity: React.FC<{ ledIntensity: number }> = ({ ledIntensity }) => {
         <Champagne />
       </mesh>
 
-      {/* One mirror over the whole unit, lit from behind */}
-      <Block
-        x={[mirror.x[0] - 0.014, mirror.x[1] + 0.014]}
-        y={[mirror.y[0] - 0.014, mirror.y[1] + 0.014]}
-        z={[backZ - 0.008, backZ]}
-      >
+    </group>
+  );
+};
+
+/** Two mirror doors on a shallow cabinet, with a light strip under it */
+const MirrorCabinet: React.FC<{ ledIntensity: number }> = ({ ledIntensity }) => {
+  const { minX, maxX, depth, bottomY, topY } = MIRROR_CABINET;
+  const backZ = BATH.maxZ;
+  const frontZ = backZ - depth;
+  const midX = (minX + maxX) / 2;
+  return (
+    <group name="bath-mirror-cabinet">
+      <Block x={[minX, maxX]} y={[bottomY, topY]} z={[frontZ + 0.004, backZ]} shadows>
+        <meshStandardMaterial color={FRAMING_PLAN.stylePalette.cabinetCreamHex} roughness={0.4} />
+      </Block>
+      {/* Slim metal edge, so that the mirror stands out from the tiles it reflects */}
+      <Block x={[minX, maxX]} y={[bottomY, topY]} z={[frontZ + 0.001, frontZ + 0.004]}>
+        <Champagne />
+      </Block>
+      <group position={[midX, (bottomY + topY) / 2, frontZ]} rotation={[0, Math.PI, 0]}>
+        <WallMirror width={maxX - minX - 0.014} height={topY - bottomY - 0.014} />
+      </group>
+      {/* Gap between the doors */}
+      <Block x={[midX - 0.0015, midX + 0.0015]} y={[bottomY, topY]} z={[frontZ - 0.001, frontZ + 0.002]}>
+        <meshStandardMaterial color="#8F8A83" roughness={0.6} />
+      </Block>
+      <Block x={[minX + 0.03, maxX - 0.03]} y={[bottomY - 0.008, bottomY]} z={[backZ - 0.045, backZ - 0.03]}>
         <meshStandardMaterial
           color="#FFF3D9"
           emissive="#FFDC9F"
@@ -261,15 +291,6 @@ const Vanity: React.FC<{ ledIntensity: number }> = ({ ledIntensity }) => {
           toneMapped={false}
         />
       </Block>
-      <Block x={mirror.x} y={mirror.y} z={[backZ - 0.02, backZ - 0.008]}>
-        <meshStandardMaterial color="#C9CDCB" roughness={0.3} metalness={0.4} />
-      </Block>
-      <group
-        position={[(mirror.x[0] + mirror.x[1]) / 2, (mirror.y[0] + mirror.y[1]) / 2, backZ - 0.022]}
-        rotation={[0, Math.PI, 0]}
-      >
-        <WallMirror width={mirror.x[1] - mirror.x[0]} height={mirror.y[1] - mirror.y[0]} />
-      </group>
     </group>
   );
 };
@@ -279,6 +300,7 @@ export const BathroomFittings: React.FC<{ ledIntensity: number }> = ({ ledIntens
     <BathTiles />
     <Shower />
     <Toilet />
-    <Vanity ledIntensity={ledIntensity} />
+    <Vanity />
+    <MirrorCabinet ledIntensity={ledIntensity} />
   </>
 );
