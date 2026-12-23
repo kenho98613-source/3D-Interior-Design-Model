@@ -400,6 +400,44 @@ export function moveDoor(interior: InteriorLayout, wallId: string, centre: numbe
   return setDoor(interior, wallId, { offset: snap ? toGrid(offset) : offset });
 }
 
+/** Width a door can grow to while its `fixed` edge stays where it is */
+export function maxDoorWidth(w: PartitionWall, fixed: 'start' | 'end'): number {
+  if (!w.door) return 0;
+  const { from, to } = spanOf(w);
+  const { offset, width } = w.door;
+  const room = fixed === 'start' ? to - from - JAMB_M - offset : offset + width - JAMB_M;
+  return Math.max(MIN_DOOR_M, Math.min(MAX_DOOR_M, room));
+}
+
+/** Make a door wider or narrower; its `fixed` edge never moves */
+export function setDoorWidth(
+  interior: InteriorLayout,
+  wallId: string,
+  width: number,
+  fixed: 'start' | 'end'
+): InteriorLayout {
+  const w = interior.partitions.find((p) => p.id === wallId);
+  if (!w?.door || !Number.isFinite(width)) return interior;
+  const next = clamp(width, MIN_DOOR_M, maxDoorWidth(w, fixed));
+  if (Math.abs(next - w.door.width) < 1e-6) return interior;
+  const offset = fixed === 'start' ? w.door.offset : w.door.offset + w.door.width - next;
+  return setDoor(interior, wallId, { width: next, offset });
+}
+
+/** Drag one edge of a door by `delta` along its wall; the other edge stays */
+export function moveDoorEdge(
+  interior: InteriorLayout,
+  wallId: string,
+  edge: 'start' | 'end',
+  delta: number
+): InteriorLayout {
+  const door = interior.partitions.find((p) => p.id === wallId)?.door;
+  if (!door) return interior;
+  return edge === 'start'
+    ? setDoorWidth(interior, wallId, toGrid(door.width - delta), 'end')
+    : setDoorWidth(interior, wallId, toGrid(door.width + delta), 'start');
+}
+
 /** Change the leaf of a door whose opening is fixed */
 export function setFixedDoorLeaf(
   interior: InteriorLayout,

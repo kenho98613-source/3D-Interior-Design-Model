@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { moveDoor, moveWall, moveWallEnd, removePart, sideClearances } from '../../interior/edit';
-import { doorFrame, solidRuns, spanOf, thicknessOf } from '../../interior/geometry';
+import { moveDoor, moveDoorEdge, moveWall, moveWallEnd, removePart, sideClearances } from '../../interior/edit';
+import { doorFrame, otherAxis, solidRuns, spanOf, thicknessOf, type Axis } from '../../interior/geometry';
 import { partitionDoorId } from '../../interior/livePlan';
 import { FRAMING_PLAN, useModelStore, usePlan } from '../../store/useModelStore';
-import type { DoorOpening, InteriorLayout, PartitionWall, SelectedPart } from '../../types/model';
+import type { CameraMode, DoorOpening, InteriorLayout, PartitionWall, SelectedPart } from '../../types/model';
 import { DoorAssembly } from './DoorAssembly';
 import { useArchitectureTextures } from './materials';
 import { clickIsForFurniture, furnitureIsInFront, OPENING, useWallFade, WallMaterial } from './WallMaterial';
@@ -19,11 +19,30 @@ const ACCENT = '#C26A27';
 
 const isSame = (a: SelectedPart | null, b: SelectedPart) => a?.type === b.type && a.id === b.id;
 
-/** What a drag does: the layout after the pointer went from `from` to `to` on the plan */
-type DragEdit = (before: InteriorLayout, from: THREE.Vector3, to: THREE.Vector3) => InteriorLayout;
+/** What a drag does: the layout after the pointer went `delta` metres along the axis of the drag */
+type DragEdit = (before: InteriorLayout, delta: number) => InteriorLayout;
+
+const AXIS_VECTOR: Readonly<Record<Axis, THREE.Vector3>> = {
+  x: new THREE.Vector3(1, 0, 0),
+  z: new THREE.Vector3(0, 0, 1),
+};
+
+/**
+ * How far along `axis`, from `origin`, the line passes nearest to the pointer's ray. Null when that
+ * is behind the camera or the ray runs along the line, where the smallest move would mean metres.
+ */
+function distanceAlong(ray: THREE.Ray, origin: THREE.Vector3, axis: Axis): number | null {
+  const u = AXIS_VECTOR[axis];
+  const b = u.dot(ray.direction);
+  const spread = 1 - b * b;
+  if (spread < 0.002) return null;
+  const w = origin.clone().sub(ray.origin);
+  const t = (b * w.dot(ray.direction) - w.dot(u)) / spread;
+  return w.dot(ray.direction) + t * b > 0 ? t : null;
+}
 
 /** Pointer-down handler that edits the walls while the pointer moves, as one undo step */
-function usePlanDrag(edit: DragEdit): {
+function usePlanDrag(axis: Axis, edit: DragEdit): {
   dragging: boolean;
   onPointerDown: (e: ThreeEvent<PointerEvent>) => void;
 } {
@@ -43,10 +62,11 @@ function usePlanDrag(edit: DragEdit): {
       e.stopPropagation();
       stopRef.current?.();
 
-      // Follow the pointer at the height it grabbed, so the wall stays under it in 3D
-      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -e.point.y);
+      // Follow the pointer along the one line the part can move on, so it goes the way the
+      // pointer goes from any angle, even when looking along the floor
+      const from = e.point.clone();
       const ray = new THREE.Raycaster();
-      const pointAt = (clientX: number, clientY: number) => {
+      const deltaAt = (clientX: number, clientY: number) => {
         const rect = gl.domElement.getBoundingClientRect();
         ray.setFromCamera(
           new THREE.Vector2(
@@ -55,11 +75,10 @@ function usePlanDrag(edit: DragEdit): {
           ),
           camera
         );
-        return ray.ray.intersectPlane(plane, new THREE.Vector3());
+        return distanceAlong(ray.ray, from, axis);
       };
 
       const { pointerId, clientX: startX, clientY: startY } = e;
-      const from = e.point.clone();
       const before = store.interior;
       let last = before;
       let moved = false;
@@ -84,9 +103,9 @@ function usePlanDrag(edit: DragEdit): {
       const onMove = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) return;
         if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) <= DRAG_START_PX) return;
-        const to = pointAt(ev.clientX, ev.clientY);
-        if (!to) return;
-        const next = editRef.current(before, from, to);
+        const delta = deltaAt(ev.clientX, ev.clientY);
+        if (delta === null) return;
+        const next = editRef.current(before, delta);
         if (!moved && next === before) return;
         const { interior, setInterior } = useModelStore.getState();
         // Undone or deleted during the drag: let go
@@ -108,16 +127,16 @@ function usePlanDrag(edit: DragEdit): {
       window.addEventListener('blur', stop);
       stopRef.current = stop;
     },
-    [camera, gl]
+    [axis, camera, gl]
   );
 
   return { dragging, onPointerDown };
 }
 
 /** Click to select, then drag; the first click never moves anything */
-function usePart(part: SelectedPart, edit: DragEdit) {
+function usePart(part: SelectedPart, axis: Axis, edit: DragEdit) {
   const selected = useModelStore((s) => isSame(s.selectedPart, part));
-  const drag = usePlanDrag(edit);
+  const drag = usePlanDrag(axis, edit);
   return {
     selected,
     dragging: drag.dragging,
@@ -243,39 +262,53 @@ const SolidPartition: React.FC<{ wall: PartitionWall; doorHeight: number }> = ({
   );
 };
 
-/** Ball on one end of the selected wall, to make it longer or shorter */
-const EndHandle: React.FC<{ wall: PartitionWall; end: 'start' | 'end'; x: number; y: number }> = ({
-  wall,
-  end,
-  x,
-  y,
+const HANDLE_RADIUS_M = 0.085;
+/** From far away a ball is hit within this angle of its middle, so that a finger can hit it */
+const HANDLE_REACH_RAD = 0.011;
+
+/**
+ * Balls are drawn over everything, so they are also hit before everything. Otherwise the wall
+ * around a ball could take the pointer, and move sideways instead of getting longer.
+ */
+function raycastHandle(this: THREE.Mesh, raycaster: THREE.Raycaster, hits: THREE.Intersection[]) {
+  const centre = new THREE.Vector3().setFromMatrixPosition(this.matrixWorld);
+  const reach = Math.max(HANDLE_RADIUS_M, HANDLE_REACH_RAD * centre.distanceTo(raycaster.ray.origin));
+  const ball = new THREE.Sphere(centre, reach);
+  const point = raycaster.ray.intersectSphere(ball, new THREE.Vector3());
+  // Scaled down, which still puts the nearest ball first
+  if (point) hits.push({ distance: raycaster.ray.origin.distanceTo(point) * 1e-4, point, object: this });
+}
+
+/** Ball that is dragged along the wall, to make the wall or its door longer or shorter */
+const DragHandle: React.FC<{ axis: Axis; position: [number, number, number]; edit: DragEdit }> = ({
+  axis,
+  position,
+  edit,
 }) => {
-  const { axis, from, to } = spanOf(wall);
-  const grabbed = useRef(0);
-  const drag = usePlanDrag((before, a, b) =>
-    moveWallEnd(before, wall.id, end, grabbed.current + b[axis] - a[axis], true)
-  );
+  const drag = usePlanDrag(axis, edit);
   return (
     <mesh
-      position={[x, y, 0]}
+      position={position}
       renderOrder={20}
-      onPointerDown={(e) => {
-        grabbed.current = end === 'start' ? from : to;
-        drag.onPointerDown(e);
-      }}
+      raycast={raycastHandle}
+      onPointerDown={drag.onPointerDown}
       onClick={(e) => e.stopPropagation()}
-      onPointerOver={() => {
-        document.body.style.cursor = axis === 'x' ? 'ew-resize' : 'ns-resize';
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = 'grab';
       }}
       onPointerOut={() => {
         if (!useModelStore.getState().isDraggingFurniture) document.body.style.cursor = 'auto';
       }}
     >
-      <sphereGeometry args={[0.085, 20, 16]} />
+      <sphereGeometry args={[HANDLE_RADIUS_M, 20, 16]} />
       <meshBasicMaterial color={ACCENT} depthTest={false} transparent toneMapped={false} />
     </mesh>
   );
 };
+
+/** From above, the balls stand on top of the wall */
+const handleHeight = (mode: CameraMode) => (mode === '2d' ? HEIGHT + 0.05 : 1.1);
 
 const formatMm = (m: number) => Math.round(m * 1000).toLocaleString('en-US');
 
@@ -311,16 +344,29 @@ const Clearances: React.FC<{ wall: PartitionWall }> = ({ wall }) => {
 };
 
 const PartitionDoorNode: React.FC<{ door: DoorOpening; wall: PartitionWall }> = ({ door, wall }) => {
+  const cameraMode = useModelStore((s) => s.cameraMode);
   const { axis } = spanOf(wall);
-  const { selected, handlers } = usePart({ type: 'door', id: door.id }, (before, a, b) => {
+  const { selected, handlers } = usePart({ type: 'door', id: door.id }, axis, (before, delta) => {
     const old = before.partitions.find((w) => w.id === wall.id)?.door;
-    return old ? moveDoor(before, wall.id, old.offset + old.width / 2 + b[axis] - a[axis], true) : before;
+    return old ? moveDoor(before, wall.id, old.offset + old.width / 2 + delta, true) : before;
   });
   return (
-    <group name={`door-${door.id}`} {...handlers}>
-      <DoorAssembly door={door} thickness={thicknessOf(wall)} frame={wall.kind === 'solid'} />
-      <OpeningPane door={door} thickness={thicknessOf(wall)} selected={selected} />
-    </group>
+    <>
+      <group name={`door-${door.id}`} {...handlers}>
+        <DoorAssembly door={door} thickness={thicknessOf(wall)} frame={wall.kind === 'solid'} />
+        <OpeningPane door={door} thickness={thicknessOf(wall)} selected={selected} />
+      </group>
+      {selected &&
+        cameraMode !== 'fp' &&
+        (['start', 'end'] as const).map((edge) => (
+          <DragHandle
+            key={edge}
+            axis={axis}
+            position={[door[edge][0], handleHeight(cameraMode), door[edge][1]]}
+            edit={(before, delta) => moveDoorEdge(before, wall.id, edge, delta)}
+          />
+        ))}
+    </>
   );
 };
 
@@ -354,12 +400,10 @@ const PartitionNode: React.FC<{ wall: PartitionWall; door: DoorOpening | null }>
   const { axis, from, to, at } = spanOf(wall);
   const length = to - from;
   const thickness = thicknessOf(wall);
-  const across = axis === 'x' ? 'z' : 'x';
-  const { selected, handlers } = usePart({ type: 'wall', id: wall.id }, (before, a, b) => {
+  const { selected, handlers } = usePart({ type: 'wall', id: wall.id }, otherAxis(axis), (before, delta) => {
     const old = before.partitions.find((w) => w.id === wall.id);
-    return old ? moveWall(before, wall.id, spanOf(old).at + b[across] - a[across], true) : before;
+    return old ? moveWall(before, wall.id, spanOf(old).at + delta, true) : before;
   });
-  const handleY = cameraMode === '2d' ? HEIGHT + 0.05 : 1.1;
 
   return (
     <group name={`partition-${wall.id}`}>
@@ -384,12 +428,20 @@ const PartitionNode: React.FC<{ wall: PartitionWall; door: DoorOpening | null }>
             </mesh>
           ))}
         </group>
-        {selected && (
-          <>
-            <EndHandle wall={wall} end="start" x={0} y={handleY} />
-            <EndHandle wall={wall} end="end" x={length} y={handleY} />
-          </>
-        )}
+        {selected &&
+          (['start', 'end'] as const).map((end) => (
+            <DragHandle
+              key={end}
+              axis={axis}
+              position={[end === 'start' ? 0 : length, handleHeight(cameraMode), 0]}
+              edit={(before, delta) => {
+                const old = before.partitions.find((w) => w.id === wall.id);
+                if (!old) return before;
+                const span = spanOf(old);
+                return moveWallEnd(before, wall.id, end, (end === 'start' ? span.from : span.to) + delta, true);
+              }}
+            />
+          ))}
       </group>
       {door && <PartitionDoorNode door={door} wall={wall} />}
       {selected && <Clearances wall={wall} />}
