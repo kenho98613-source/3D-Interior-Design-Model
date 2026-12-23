@@ -1044,6 +1044,15 @@ export const historyWith = (
   { furniture: state.furniture, interior: state.interior },
 ];
 
+/** The selection, or null once undo or redo took that wall or door away */
+const partIn = (interior: InteriorLayout, part: SelectedPart | null): SelectedPart | null =>
+  part &&
+  (part.type === 'wall'
+    ? interior.partitions.some((w) => w.id === part.id)
+    : planFor(interior).doors.some((d) => d.id === part.id))
+    ? part
+    : null;
+
 interface ModelStoreState {
   // View & Camera
   cameraMode: CameraMode;
@@ -1578,6 +1587,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     const previous = state.historyPast[state.historyPast.length - 1];
     set({
       ...previous,
+      selectedPart: partIn(previous.interior, state.selectedPart),
       historyPast: state.historyPast.slice(0, -1),
       historyFuture: [
         { furniture: state.furniture, interior: state.interior },
@@ -1592,6 +1602,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => ({
     const next = state.historyFuture[0];
     set({
       ...next,
+      selectedPart: partIn(next.interior, state.selectedPart),
       historyPast: historyWith(state),
       historyFuture: state.historyFuture.slice(1),
     });

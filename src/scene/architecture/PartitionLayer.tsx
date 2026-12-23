@@ -9,7 +9,7 @@ import { FRAMING_PLAN, useModelStore, usePlan } from '../../store/useModelStore'
 import type { DoorOpening, InteriorLayout, PartitionWall, SelectedPart } from '../../types/model';
 import { DoorAssembly } from './DoorAssembly';
 import { useArchitectureTextures } from './materials';
-import { clickIsForFurniture, OPENING, useWallFade, WallMaterial } from './WallMaterial';
+import { clickIsForFurniture, furnitureIsInFront, OPENING, useWallFade, WallMaterial } from './WallMaterial';
 
 const HEIGHT = FRAMING_PLAN.netCeilingHeightM;
 const DRAG_START_PX = 6;
@@ -39,7 +39,7 @@ function usePlanDrag(edit: DragEdit): {
     (e: ThreeEvent<PointerEvent>) => {
       const store = useModelStore.getState();
       if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      if (store.cameraMode === 'fp' || store.measureMode || clickIsForFurniture(e)) return;
+      if (store.cameraMode === 'fp' || store.measureMode) return;
       e.stopPropagation();
       stopRef.current?.();
 
@@ -61,6 +61,7 @@ function usePlanDrag(edit: DragEdit): {
       const { pointerId, clientX: startX, clientY: startY } = e;
       const from = e.point.clone();
       const before = store.interior;
+      let last = before;
       let moved = false;
 
       // Claimed at once: the orbit controls must not start turning the view
@@ -87,8 +88,11 @@ function usePlanDrag(edit: DragEdit): {
         if (!to) return;
         const next = editRef.current(before, from, to);
         if (!moved && next === before) return;
-        const { setInterior } = useModelStore.getState();
+        const { interior, setInterior } = useModelStore.getState();
+        // Undone or deleted during the drag: let go
+        if (interior !== last) return stop();
         setInterior(next, !moved);
+        last = next;
         if (!moved) {
           moved = true;
           setDragging(true);
@@ -118,7 +122,12 @@ function usePart(part: SelectedPart, edit: DragEdit) {
     selected,
     dragging: drag.dragging,
     handlers: {
-      onPointerDown: selected ? drag.onPointerDown : undefined,
+      // Once selected, the wall wins from furniture behind it, but not from furniture before it
+      onPointerDown: selected
+        ? (e: ThreeEvent<PointerEvent>) => {
+            if (!furnitureIsInFront(e)) drag.onPointerDown(e);
+          }
+        : undefined,
       onClick: (e: ThreeEvent<MouseEvent>) => {
         const { cameraMode, measureMode, selectPart } = useModelStore.getState();
         if (e.delta > DRAG_START_PX) {
@@ -397,9 +406,10 @@ export const PartitionLayer: React.FC = () => {
   // Escape lets go of the selected wall or door, Delete removes it if it may be removed
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const { selectedPart: part, interior, selectPart, setInterior } = useModelStore.getState();
+      const { selectedPart: part, interior, cameraMode, measureMode, selectPart, setInterior } =
+        useModelStore.getState();
       const target = e.target as HTMLElement | null;
-      if (!part || target?.closest('input, textarea, select, [contenteditable]')) return;
+      if (!part || cameraMode === 'fp' || measureMode || target?.closest('input, textarea, select, [contenteditable]')) return;
       if (e.key === 'Escape') {
         selectPart(null);
       } else if (e.key === 'Delete' || e.key === 'Backspace') {

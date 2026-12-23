@@ -66,19 +66,25 @@ const commit = (edit: (interior: InteriorLayout) => InteriorLayout) => {
   setInterior(edit(interior), true);
 };
 
-/** Apply a slider's stream of edits, with one undo step per gesture */
+/**
+ * Apply a slider's or number field's stream of edits, with one undo step per gesture. Each edit
+ * starts from the layout before the gesture, so walls and doors it only passes stay as they were.
+ */
 function useGesture() {
-  const savedRef = useRef(false);
+  const gestureRef = useRef<{ before: InteriorLayout; last: InteriorLayout } | null>(null);
   return {
     change: (edit: (interior: InteriorLayout) => InteriorLayout) => {
       const { interior, setInterior } = useModelStore.getState();
-      const next = edit(interior);
+      // Something else, such as undo, changed the walls meanwhile: start afresh
+      const current = gestureRef.current?.last === interior ? gestureRef.current : null;
+      const before = current?.before ?? interior;
+      const next = edit(before);
       if (next === interior) return;
-      setInterior(next, !savedRef.current);
-      savedRef.current = true;
+      setInterior(next, !current);
+      gestureRef.current = { before, last: next };
     },
     end: () => {
-      savedRef.current = false;
+      gestureRef.current = null;
     },
   };
 }
@@ -502,11 +508,13 @@ const partitionsKey = (i: InteriorLayout) =>
   );
 const doorKey = (leaf: DoorLeaf) => `${leaf.style} ${leaf.hinge} ${leaf.side}`;
 
-/** All movable walls and changeable doors, shown while nothing is selected */
+/** All movable walls and changeable doors, shown while nothing is selected; not while walking around */
 export const InteriorListCard: React.FC = () => {
   const interior = useModelStore((s) => s.interior);
   const selectPart = useModelStore((s) => s.selectPart);
   const plan = usePlan();
+  const walking = useModelStore((s) => s.cameraMode === 'fp');
+  if (walking) return null;
 
   // A reloaded layout is a new object with the same contents
   const changed =

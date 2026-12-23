@@ -4,9 +4,9 @@ import {
   FRAMING_PLAN,
   INITIAL_INTERIOR,
 } from '../store/useModelStore';
-import { fitDoor, MAX_PARTITIONS, MIN_WALL_M } from '../interior/edit';
-import { HALL, LOCKED_ZONES, overlaps, partitionRect, withSpan } from '../interior/geometry';
-import { planFor, type LivePlan } from '../interior/livePlan';
+import { fitDoor, MAX_PARTITIONS, MIN_WALL_M, standAt } from '../interior/edit';
+import { HALL, spanOf, withSpan } from '../interior/geometry';
+import { partitionDoorId, planFor, type LivePlan } from '../interior/livePlan';
 import { DOOR_STYLES } from '../data/doorStyles';
 import { ceilingHeightOver, dimensionsOf } from '../furniture/placement';
 import type {
@@ -183,10 +183,15 @@ function parseLeaf(raw: unknown): DoorLeaf | null {
 const isPoint = (v: unknown): v is [number, number] =>
   Array.isArray(v) && v.length === 2 && v.every(isFiniteNumber);
 
+const MAX_NUDGE_M = 0.05;
+
 function parsePartition(raw: unknown): PartitionWall | null {
   if (!isRecord(raw) || !isId(raw.id) || !isPoint(raw.start) || !isPoint(raw.end)) return null;
   // A locked wall can never be replaced by one from a file
   if (FRAMING_PLAN.walls.some((w) => w.id === raw.id)) return null;
+  // nor may its door take the id of a fixed door
+  const doorId = partitionDoorId(raw.id);
+  if (FRAMING_PLAN.doors.some((d) => d.id === doorId)) return null;
   const axis = raw.start[1] === raw.end[1] ? 'x' : raw.start[0] === raw.end[0] ? 'z' : null;
   if (!axis) return null;
   const [along, across] = axis === 'x' ? [0, 1] : [1, 0];
@@ -206,15 +211,20 @@ function parsePartition(raw: unknown): PartitionWall | null {
     end: [0, 0],
     door: leaf && isFiniteNumber(offset) && isFiniteNumber(width) ? { ...leaf, offset, width } : null,
   };
-  const wall = fitDoor(withSpan(blank, axis, from, to, clamp(raw.start[across], low, high)));
-  return LOCKED_ZONES.some((z) => overlaps(partitionRect(wall), z)) ? null : wall;
+  const at = clamp(raw.start[across], low, high);
+  const wall = standAt(withSpan(blank, axis, from, to, at), at);
+  // A slight overlap with a locked wall is put right; a wall inside the bathroom or kitchen is not
+  return wall && Math.abs(spanOf(wall).at - at) <= MAX_NUDGE_M ? fitDoor(wall) : null;
 }
 
 /** Layouts saved before walls could move have no `interior`, and get the walls of that time. */
 function parseInterior(raw: unknown): { interior: InteriorLayout; skipped: number } {
-  if (!isRecord(raw)) return { interior: INITIAL_INTERIOR, skipped: 0 };
-  const stored = asArray(raw.partitions).slice(0, MAX_PARTITIONS);
-  const partitions = uniqueBy(stored.map(parsePartition).filter(notNull), (w) => w.id);
+  if (!isRecord(raw) || !Array.isArray(raw.partitions)) return { interior: INITIAL_INTERIOR, skipped: 0 };
+  const stored: unknown[] = raw.partitions;
+  const partitions = uniqueBy(
+    stored.slice(0, MAX_PARTITIONS).map(parsePartition).filter(notNull),
+    (w) => w.id
+  );
   const leaves = isRecord(raw.fixedDoors) ? raw.fixedDoors : {};
   const fixedDoors = Object.fromEntries(
     Object.entries(INITIAL_INTERIOR.fixedDoors).map(([id, leaf]) => [id, parseLeaf(leaves[id]) ?? leaf])

@@ -193,56 +193,75 @@ export function sideClearances(interior: InteriorLayout, w: PartitionWall): { lo
   return { low: Math.max(0, at - half - low), high: Math.max(0, high - at - half) };
 }
 
-/**
- * Move a wall sideways to the coordinate `to`. Its door goes with it, and partitions that end
- * against it are stretched or shortened so that they still do.
- * While dragging, pass the layout from before the drag, or walls it merely passes would stick to it.
- */
-export function moveWall(interior: InteriorLayout, id: string, to: number, snap = false): InteriorLayout {
-  const w = interior.partitions.find((p) => p.id === id);
-  if (!w || !Number.isFinite(to)) return interior;
-  const span = spanOf(w);
-  const across = otherAxis(span.axis);
+/** The wall sideways at `at`, or at the nearest place beside the locked walls. Null if there is none. */
+export function standAt(w: PartitionWall, at: number): PartitionWall | null {
+  const { axis, from, to } = spanOf(w);
+  const across = otherAxis(axis);
   const half = thicknessOf(w) / 2;
-  const blocks = obstacles(interior, id);
   const [min, max] = rangeOf(HALL, across);
-
-  let at = to;
-  if (snap) {
-    const faces = blocks.flatMap((b) => rangeOf(b, across)).flatMap((f) => [f - half, f + half]);
-    at = snapTo(toGrid(to), faces, ALIGN_M);
-  }
-  at = clamp(at, min + half, max - half);
-
-  const rectAt = (a: number) => partitionRect(withSpan(w, span.axis, span.from, span.to, a));
+  const wallAt = (a: number) => withSpan(w, axis, from, to, a);
   const free = (a: number) =>
-    a >= min + half - 1e-6 && a <= max - half + 1e-6 && !LOCKED_ZONES.some((z) => overlaps(rectAt(a), z));
-  if (!free(at)) {
-    const beside = LOCKED_ZONES.flatMap((z) => {
-      const [near, far] = rangeOf(z, across);
-      return [near - half, far + half];
-    }).filter(free);
-    if (beside.length === 0) return interior;
-    at = beside.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
-  }
-  if (Math.abs(at - span.at) < 1e-6) return interior;
+    a >= min + half - 1e-6 &&
+    a <= max - half + 1e-6 &&
+    !LOCKED_ZONES.some((z) => overlaps(partitionRect(wallAt(a)), z));
 
-  const old = partitionRect(w);
-  const [oldNear, oldFar] = rangeOf(old, across);
-  const [wFrom, wTo] = rangeOf(old, span.axis);
+  const wanted = clamp(at, min + half, max - half);
+  if (free(wanted)) return wallAt(wanted);
+  const beside = LOCKED_ZONES.flatMap((z) => {
+    const [near, far] = rangeOf(z, across);
+    return [near - half, far + half];
+  }).filter(free);
+  if (beside.length === 0) return null;
+  return wallAt(beside.reduce((a, b) => (Math.abs(b - wanted) < Math.abs(a - wanted) ? b : a)));
+}
+
+/**
+ * Put `next` in place of `w`. Partitions that end against its faces are stretched or shortened so
+ * that they still do, but never into the locked walls.
+ */
+function replaceWithNeighbours(interior: InteriorLayout, w: PartitionWall, next: PartitionWall): InteriorLayout {
+  const axis = axisOf(w);
+  const across = otherAxis(axis);
+  const [wFrom, wTo] = rangeOf(partitionRect(w), axis);
+  const [oldNear, oldFar] = rangeOf(partitionRect(w), across);
+  const [near, far] = rangeOf(partitionRect(next), across);
   const partitions = interior.partitions.map((p) => {
-    if (p.id === id) return withSpan(w, span.axis, span.from, span.to, at);
+    if (p.id === w.id) return next;
     const other = spanOf(p);
-    if (other.axis === span.axis || other.at < wFrom - TOUCH_M || other.at > wTo + TOUCH_M) return p;
-    if (Math.abs(other.from - oldFar) < TOUCH_M && other.to - (at + half) >= MIN_WALL_M) {
-      return withEnds(p, at + half, other.to);
+    if (other.axis === axis || other.at < wFrom - TOUCH_M || other.at > wTo + TOUCH_M) return p;
+    if (Math.abs(other.from - oldFar) < TOUCH_M) {
+      const from = Math.max(far, Math.min(other.from, reach(p, LOCKED_ZONES, other.from, -1)));
+      return other.to - from >= MIN_WALL_M ? withEnds(p, from, other.to) : p;
     }
-    if (Math.abs(other.to - oldNear) < TOUCH_M && at - half - other.from >= MIN_WALL_M) {
-      return withEnds(p, other.from, at - half);
+    if (Math.abs(other.to - oldNear) < TOUCH_M) {
+      const to = Math.min(near, Math.max(other.to, reach(p, LOCKED_ZONES, other.to, 1)));
+      return to - other.from >= MIN_WALL_M ? withEnds(p, other.from, to) : p;
     }
     return p;
   });
   return { ...interior, partitions };
+}
+
+/**
+ * Move a wall sideways to the coordinate `to`. Its door goes with it, and partitions that end
+ * against it follow. While dragging, pass the layout from before the drag, or walls it merely
+ * passes would stick to it.
+ */
+export function moveWall(interior: InteriorLayout, id: string, to: number, snap = false): InteriorLayout {
+  const w = interior.partitions.find((p) => p.id === id);
+  if (!w || !Number.isFinite(to)) return interior;
+  const { axis, at } = spanOf(w);
+  const half = thicknessOf(w) / 2;
+  let wanted = to;
+  if (snap) {
+    const faces = obstacles(interior, id)
+      .flatMap((b) => rangeOf(b, otherAxis(axis)))
+      .flatMap((f) => [f - half, f + half]);
+    wanted = snapTo(toGrid(to), faces, ALIGN_M);
+  }
+  const next = standAt(w, wanted);
+  if (!next || Math.abs(spanOf(next).at - at) < 1e-6) return interior;
+  return replaceWithNeighbours(interior, w, next);
 }
 
 /** Drag one end of a wall to the coordinate `to`; it stops at the first wall in its way */
@@ -335,7 +354,10 @@ export const removeWall = (interior: InteriorLayout, id: string): InteriorLayout
 
 export function setWallKind(interior: InteriorLayout, id: string, kind: PartitionKind): InteriorLayout {
   const w = interior.partitions.find((p) => p.id === id);
-  return !w || w.kind === kind ? interior : replace(interior, { ...w, kind });
+  if (!w || w.kind === kind) return interior;
+  // A thicker wall may need to step away from a locked one
+  const next = standAt({ ...w, kind }, spanOf(w).at);
+  return next ? replaceWithNeighbours(interior, w, next) : interior;
 }
 
 export const canHaveDoor = (w: PartitionWall): boolean => {

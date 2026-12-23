@@ -1,12 +1,17 @@
 import React from 'react';
 import { FRAMING_PLAN, useModelStore } from '../../store/useModelStore';
+import type { CameraMode } from '../../types/model';
 import { useArchitectureTextures } from './materials';
 
 const SEE_THROUGH = 0.24;
 
+/** Seen from above, walls hide nothing, so they stay solid in 2D */
+const wallsAreFaded = (s: { translucentWalls: boolean; cameraMode: CameraMode }) =>
+  s.translucentWalls && s.cameraMode !== '2d';
+
 /** Props for any surface that belongs to a wall, so that it fades together with the walls. */
 export function useWallFade(): { transparent: boolean; opacity: number; depthWrite: boolean } {
-  const faded = useModelStore((s) => s.translucentWalls);
+  const faded = useModelStore(wallsAreFaded);
   return faded
     ? { transparent: true, opacity: SEE_THROUGH, depthWrite: false }
     : { transparent: false, opacity: 1, depthWrite: true };
@@ -43,7 +48,17 @@ export function clickIsForFurniture(e: {
   intersections: readonly { eventObject: { userData: Record<string, unknown> } }[];
 }): boolean {
   return (
-    (useModelStore.getState().translucentWalls || e.object.userData.opening === true) &&
+    (wallsAreFaded(useModelStore.getState()) || e.object.userData.opening === true) &&
     e.intersections.some((hit) => hit.eventObject.userData.instanceId !== undefined)
+  );
+}
+
+/** True when the pointer is on furniture that stands in front of the hit surface */
+export function furnitureIsInFront(e: {
+  distance: number;
+  intersections: readonly { distance: number; eventObject: { userData: Record<string, unknown> } }[];
+}): boolean {
+  return e.intersections.some(
+    (hit) => hit.distance < e.distance && hit.eventObject.userData.instanceId !== undefined
   );
 }
