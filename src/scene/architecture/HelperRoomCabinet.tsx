@@ -1,5 +1,5 @@
 import React from 'react';
-import { FRAMING_PLAN, useModelStore } from '../../store/useModelStore';
+import { FRAMING_PLAN, SURVEY, useModelStore } from '../../store/useModelStore';
 import { useArchitectureTextures } from './materials';
 
 /** Reusable warm 3000K linear LED strip */
@@ -19,6 +19,18 @@ const LedStrip: React.FC<{
     />
   </mesh>
 );
+
+/** Consumer unit access panel, always kept in front of the finished corridor wall */
+const McbPanel: React.FC = () => {
+  if (!SURVEY.mcb.visible) return null;
+  const maxX = FRAMING_PLAN.envelope.maxX - SURVEY.plasterM - 0.007;
+  return (
+    <mesh name="mcb-panel" position={[Math.min(SURVEY.mcb.x, maxX), SURVEY.mcb.y, SURVEY.mcb.z]}>
+      <boxGeometry args={[0.01, 0.34, 0.24]} />
+      <meshStandardMaterial color="#ECE6DC" roughness={0.5} />
+    </mesh>
+  );
+};
 
 /**
  * Helper's Room Lightweight Architectural Shell (Option A & Option B)
@@ -123,10 +135,7 @@ export const HelperRoomCabinet: React.FC = () => {
 
         {/* === 2. ARCHITECTURAL CEILING LIGHT & FLUSH MCB PANEL (ZERO FLOOR COLLISION) === */}
         <LedStrip position={[5.62, 2.505, 3.25]} args={[0.42, 0.012, 0.1]} intensity={ledIntensity * 0.9} />
-        <mesh position={[6.158, 1.82, 2.58]}>
-          <boxGeometry args={[0.01, 0.34, 0.24]} />
-          <meshStandardMaterial color="#ECE6DC" roughness={0.5} />
-        </mesh>
+        <McbPanel />
       </group>
     );
   }
@@ -138,23 +147,26 @@ export const HelperRoomCabinet: React.FC = () => {
   // =========================================================================
   return (
     <group name="helper-room-option-b-backdrop">
-      {/* Recessed 3000K warm linear wall cove along upper east corridor wall (X = 6.152, Y = 2.34) */}
-      <LedStrip position={[6.152, 2.34, 3.45]} args={[0.012, 0.016, 1.88]} intensity={ledIntensity * 1.15} />
-      {/* Slim ceiling-edge cream cornice lip framing the 3000K wall wash (Y = 2.44..2.52) */}
-      <mesh position={[6.115, 2.48, 3.45]}>
-        <boxGeometry args={[0.095, 0.08, 1.98]} />
-        <meshStandardMaterial color={cabCream} roughness={0.46} />
-      </mesh>
-      {/* Minimalist Geometric Framed Art mounted flush on east wall (matches image.png, zero collision!) */}
-      <group position={[6.154, 2.02, 3.04]} rotation={[0, -Math.PI / 2, 0]}>
-        <mesh castShadow>
-          <boxGeometry args={[0.38, 0.27, 0.014]} />
-          <meshStandardMaterial color="#C8A882" roughness={0.5} />
+      {FRAMING_PLAN.pendingSurveyParams.mcbAndGasCoordinates.verified && <McbPanel />}
+      <group position={[-SURVEY.plasterM, 0, 0]}>
+        {/* Recessed 3000K warm linear wall cove along upper east corridor wall (X = 6.152, Y = 2.34) */}
+        <LedStrip position={[6.152, 2.34, 3.45]} args={[0.012, 0.016, 1.88]} intensity={ledIntensity * 1.15} />
+        {/* Slim ceiling-edge cream cornice lip framing the 3000K wall wash (Y = 2.44..2.52) */}
+        <mesh position={[6.115, 2.48, 3.45]}>
+          <boxGeometry args={[0.095, 0.08, 1.98]} />
+          <meshStandardMaterial color={cabCream} roughness={0.46} />
         </mesh>
-        <mesh position={[0, 0, 0.008]}>
-          <planeGeometry args={[0.35, 0.24]} />
-          <meshStandardMaterial map={textures.loftArtMap} roughness={0.82} />
-        </mesh>
+        {/* Minimalist Geometric Framed Art mounted flush on east wall (matches image.png, zero collision!) */}
+        <group position={[6.154, 2.02, 3.04]} rotation={[0, -Math.PI / 2, 0]}>
+          <mesh castShadow>
+            <boxGeometry args={[0.38, 0.27, 0.014]} />
+            <meshStandardMaterial color="#C8A882" roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 0, 0.008]}>
+            <planeGeometry args={[0.35, 0.24]} />
+            <meshStandardMaterial map={textures.loftArtMap} roughness={0.82} />
+          </mesh>
+        </group>
       </group>
     </group>
   );

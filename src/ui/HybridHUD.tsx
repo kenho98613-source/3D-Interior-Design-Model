@@ -48,6 +48,7 @@ import type {
 import { CatalogDrawer } from './CatalogDrawer';
 import { ExportMenuItems } from './ExportMenuItems';
 import { MiniMap2D } from './MiniMap2D';
+import { LoftHeadroomNotice } from './SurveyStatusCard';
 
 const CAMERA_MODES: {
   id: CameraMode;
@@ -730,6 +731,13 @@ export const HybridHUD: React.FC = () => {
             )}
           </div>
         </div>
+
+        {helperVariant === 'optionB' && (
+          <LoftHeadroomNotice
+            alertOnly
+            className="pointer-events-auto max-w-[min(92%,30rem)] shadow-sm"
+          />
+        )}
 
         {/* Active Measure Mode Compact Status Pill */}
         {measureMode ? (

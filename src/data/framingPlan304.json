@@ -519,11 +519,15 @@
   ],
   "pendingSurveyParams": {
     "status": "sales_brochure_verified_pending_handover_survey",
-    "notesZh": "此 6 項參數取自房委會官方售樓書合理估算；待業主日後取得正式 Structural Framing Plan / 《高曦苑裝修指引》或 2028 年收樓雷射度尺後，只需更新此 JSON 區塊即可無縫同步整個 3D 模型。",
+    "notesZh": "此 6 項參數取自房委會官方售樓書合理估算；待業主日後取得正式 Structural Framing Plan / 《高曦苑裝修指引》或 2028 年收樓雷射度尺後，只需更新此 JSON 區塊即可同步 3D 模型，並將已實測項目的 verified 改為 true。批盪厚度須 verified 為 true 才會加到牆面；窗頂高度維持不變，只調整窗台。",
     "dropBeams": {
       "verified": false,
       "assumedDropM": 0,
-      "slabThicknessOptionsMm": [160, 195, 250]
+      "slabThicknessOptionsMm": [160, 195, 250],
+      "beams": [
+        { "id": "beam_south", "labelZh": "客廳南牆頂（位置及闊度為示意）", "wallId": "wall_struct_south", "widthM": 0.25 },
+        { "id": "beam_corridor", "labelZh": "大門側走廊牆頂（位置及闊度為示意）", "wallId": "wall_struct_right_hall", "widthM": 0.25 }
+      ]
     },
     "windowSillsM": {
       "verified": false,
@@ -539,9 +543,9 @@
     },
     "mcbAndGasCoordinates": {
       "verified": false,
-      "assumedMcbX": 6.14,
-      "assumedMcbZ": 2.55,
-      "assumedMcbY": 1.85,
+      "assumedMcbX": 6.158,
+      "assumedMcbZ": 2.58,
+      "assumedMcbY": 1.82,
       "requiresToolFreeAccessPanel": true
     },
     "acMultiSplitReadiness": {

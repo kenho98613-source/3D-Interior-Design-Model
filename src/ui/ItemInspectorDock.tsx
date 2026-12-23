@@ -24,6 +24,7 @@ import {
 } from '../store/useModelStore';
 import type { FurnitureCategory, RoomId } from '../types/model';
 import { FurnitureThumbnailSvg } from './FurnitureThumbnailSvg';
+import { SurveyStatusCard } from './SurveyStatusCard';
 
 const CATEGORY_LABEL_ZH: Record<FurnitureCategory, string> = {
   sofa: 'L型／梳化',
@@ -669,6 +670,8 @@ export const ItemInspectorDock: React.FC = () => {
               {FRAMING_PLAN.saleableAreaSqm} m²），主力牆、W1–W5 窗戶（含 W3 法定固定窗）、VBK 廚廁及大門已鎖定。
             </p>
           </div>
+
+          <SurveyStatusCard />
 
           <div className="rounded-xl border border-[#E6DDD1] bg-white/85 p-3">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold text-cream-espresso">

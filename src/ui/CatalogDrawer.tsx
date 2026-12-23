@@ -11,6 +11,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { LoftHeadroomNotice } from './SurveyStatusCard';
 import { FRAMING_PLAN, useModelStore } from '../store/useModelStore';
 import type {
   FurnitureCatalogItem,
@@ -512,6 +513,7 @@ export const CatalogDrawer: React.FC = () => {
                     ? FRAMING_PLAN.helperRoom.optionA.subtitleZh
                     : FRAMING_PLAN.helperRoom.optionB.subtitleZh}
                 </p>
+                <LoftHeadroomNotice alertOnly className="mb-2" />
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
