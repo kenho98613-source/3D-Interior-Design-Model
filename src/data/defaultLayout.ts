@@ -59,13 +59,13 @@ export const INITIAL_FURNITURE: FurnitureInstance[] = [
     colorHex: '#7C8E6B',
   },
 
-  // Master Bedroom (X: 0..2.875, Z: 0..2.005): tatami platform against the single bedroom wall,
-  // desk against the bathroom wall, low vanity between them
+  // Master Bedroom (X: 0..2.875, Z: 0..2.005): tatami platform against the single bedroom wall
+  // with a vanity cabinet on its foot end, desk against the bathroom wall
   {
     instanceId: 'inst-master-tatami',
     catalogId: 'tatami-platform-bed',
     roomId: 'master',
-    position: [0.945, 0, 0.99],
+    position: [0.9825, 0, 0.99],
     rotationY: FACING_EAST,
     colorHex: '#DFC39D',
   },
@@ -73,7 +73,7 @@ export const INITIAL_FURNITURE: FurnitureInstance[] = [
     instanceId: 'inst-master-steps',
     catalogId: 'tatami-drawer-steps',
     roomId: 'master',
-    position: [2.092, 0, 1.68],
+    position: [1.967, 0, 1.685],
     rotationY: FACING_EAST,
     colorHex: '#DFC39D',
   },
@@ -83,14 +83,6 @@ export const INITIAL_FURNITURE: FurnitureInstance[] = [
     roomId: 'master',
     position: [0.85, CEILING - 1.4, 0.27],
     rotationY: 0,
-    colorHex: '#F4EFE8',
-  },
-  {
-    instanceId: 'inst-master-vanity-divider',
-    catalogId: 'vanity-divider-cabinet',
-    roomId: 'master',
-    position: [2.0, 0, 0.32],
-    rotationY: FACING_EAST,
     colorHex: '#F4EFE8',
   },
   {
@@ -114,7 +106,7 @@ export const INITIAL_FURNITURE: FurnitureInstance[] = [
     instanceId: 'inst-master-chair',
     catalogId: 'chair-ergo-cream',
     roomId: 'master',
-    position: [2.16, 0, 0.92],
+    position: [2.245, 0, 0.92],
     rotationY: FACING_EAST,
     colorHex: '#EAE5DE',
   },

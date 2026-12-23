@@ -96,6 +96,8 @@ const BUILT_IN_DRAWINGS: Record<
       <path d="M20 45 H26 M42 45 H48 M64 45 H70" stroke={STROKE} strokeWidth="1.5" strokeLinecap="round" />
       <path d="M14 37 L27 22 H65 L55 37 Z" fill="#FAF7F2" stroke={STROKE} strokeWidth="1.2" strokeLinejoin="round" />
       <path d="M14 33 L27 18 H65 L55 33 V37 H14 Z" fill="#F3ECE2" stroke={STROKE} strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M64 40 L77 24 V12 L64 28 Z" fill="#F4EFE8" stroke={STROKE} strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M64 28 L77 12 H84 L71 28 V40 H64 Z" fill={OAK} stroke={STROKE} strokeWidth="1.2" strokeLinejoin="round" />
     </>
   ),
   tatami_steps: (color) => (
