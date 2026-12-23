@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { dimensionsOf, settle } from '../../furniture/placement';
-import { useModelStore } from '../../store/useModelStore';
+import { currentPlan, useModelStore } from '../../store/useModelStore';
 import type { FurnitureCatalogItem, FurnitureInstance } from '../../types/model';
 import { ProceduralFurnitureMesh } from './ProceduralFurnitureMesh';
 import { SelectionGizmo } from './SelectionGizmo';
@@ -226,7 +226,7 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
           snap > 0 ? Math.round(desiredZ / snap) * snap : desiredZ;
 
         // Evaluate collision clamp to drive live wall-bump feedback
-        setBlockedBy(settle(latestInst, item, snappedX, snappedZ).blockedBy);
+        setBlockedBy(settle(latestInst, item, currentPlan(), snappedX, snappedZ).blockedBy);
 
         latestStore.moveFurniture(
           instance.instanceId,
@@ -365,7 +365,7 @@ const FurnitureNode: React.FC<FurnitureNodeProps> = ({
         const snappedRot =
           snapRad > 0 ? Math.round(nextRawAngle / snapRad) * snapRad : nextRawAngle;
 
-        setBlockedBy(settle({ ...latestInst, rotationY: snappedRot }, item).blockedBy);
+        setBlockedBy(settle({ ...latestInst, rotationY: snappedRot }, item, currentPlan()).blockedBy);
 
         latestStore.rotateFurniture(instance.instanceId, nextRawAngle, false);
       };

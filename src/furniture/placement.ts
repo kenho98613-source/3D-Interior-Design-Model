@@ -2,6 +2,7 @@ import { FRAMING_PLAN, SURVEY } from '../data/plan';
 import type {
   FurnitureCatalogItem,
   FurnitureDimensions,
+  FramingPlanSpec,
   FurnitureInstance,
   SizeLimits,
 } from '../types/model';
@@ -29,7 +30,7 @@ export function sizeLimitsOf(item: FurnitureCatalogItem): SizeLimits | null {
 }
 
 /** Half extents of the axis-aligned box around a rotated footprint. */
-function halfExtents(width: number, depth: number, rotationY: number) {
+export function halfExtents(width: number, depth: number, rotationY: number) {
   const absCos = Math.abs(Math.cos(rotationY));
   const absSin = Math.abs(Math.sin(rotationY));
   return {
@@ -117,6 +118,7 @@ export function clampFurniturePosition(
   width: number,
   depth: number,
   rotationY: number,
+  colliders: FramingPlanSpec['staticColliders'],
   isRug = false
 ): { x: number; z: number; blockedBy: string | null } {
   const half = halfExtents(width, depth, rotationY);
@@ -144,7 +146,7 @@ export function clampFurniturePosition(
   }
 
   for (let pass = 0; pass < 2; pass++) {
-    for (const col of FRAMING_PLAN.staticColliders) {
+    for (const col of colliders) {
       if (isRug && col.category === 'door_swing_clearance') continue;
       if (col.category === 'structural_wall') continue; // Already handled by outer envelope clamp
 
@@ -172,12 +174,13 @@ export function clampFurniturePosition(
 }
 
 /**
- * Apply a wished position to a piece: keep it out of the walls, and put it at the right height
+ * Apply a wished position to a piece: `plan` holds the walls as they stand now. Keep it out of the walls, and put it at the right height
  * (against the ceiling for hanging cabinets, inside the TV wall for the floating console).
  */
 export function settle(
   inst: FurnitureInstance,
   item: FurnitureCatalogItem,
+  plan: FramingPlanSpec,
   x = inst.position[0],
   z = inst.position[2]
 ): { inst: FurnitureInstance; blockedBy: string | null } {
@@ -188,6 +191,7 @@ export function settle(
     width,
     depth,
     inst.rotationY,
+    plan.staticColliders,
     item.category === 'rug'
   );
   const y =
@@ -209,6 +213,7 @@ export function settle(
 export function resized(
   inst: FurnitureInstance,
   item: FurnitureCatalogItem,
+  plan: FramingPlanSpec,
   patch: Partial<FurnitureDimensions>
 ): FurnitureInstance {
   const limits = sizeLimitsOf(item);
@@ -226,6 +231,7 @@ export function resized(
   return settle(
     next,
     item,
+    plan,
     inst.position[0] + Math.sin(inst.rotationY) * grow,
     inst.position[2] + Math.cos(inst.rotationY) * grow
   ).inst;

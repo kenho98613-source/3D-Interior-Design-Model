@@ -1,6 +1,10 @@
 import React, { useMemo } from 'react';
 import { Html, Line } from '@react-three/drei';
-import { FRAMING_PLAN, useModelStore } from '../../store/useModelStore';
+import { useModelStore, usePlan } from '../../store/useModelStore';
+import { doorStyleOf } from '../../data/doorStyles';
+import { DOOR_COLOURS } from '../../export/floorPlan';
+import { doorSymbol } from '../../interior/doorSymbol';
+import type { DoorOpening, Vec2Tuple } from '../../types/model';
 
 function buildArcPoints(
   hx: number,
@@ -18,6 +22,38 @@ function buildArcPoints(
   }
   return pts;
 }
+
+const DoorLines: React.FC<{ door: DoorOpening; thickness: number; locked: boolean }> = ({
+  door,
+  thickness,
+  locked,
+}) => {
+  if (!door.leaf) return null;
+  const { leaves, arc, track } = doorSymbol(door, thickness);
+  const colour = DOOR_COLOURS[doorStyleOf(door.leaf.style).finish].line;
+  const at = (y: number, path: readonly Vec2Tuple[]) => path.map(([x, z]): [number, number, number] => [x, y, z]);
+  return (
+    <group name={`plan-symbol-${door.id}`}>
+      {[track, arc].map(
+        (path, i) =>
+          path.length > 0 && (
+            <Line
+              key={i}
+              points={at(0.03, path)}
+              color={locked ? '#D97706' : colour}
+              lineWidth={1.4}
+              dashed
+              dashSize={0.08}
+              gapSize={0.04}
+            />
+          )
+      )}
+      {leaves.map((leaf, i) => (
+        <Line key={i} points={at(0.035, [...leaf, leaf[0]])} color={locked ? '#B45309' : colour} lineWidth={1.8} />
+      ))}
+    </group>
+  );
+};
 
 const DimensionLine: React.FC<{
   start: [number, number];
@@ -73,36 +109,42 @@ export const Plan2DOverlay: React.FC = () => {
   const cameraMode = useModelStore((s) => s.cameraMode);
   const showLockOverlay = useModelStore((s) => s.showLockOverlay);
 
+  const plan = usePlan();
   const is2D = cameraMode === '2d';
   const showDoorSymbols = is2D || showLockOverlay;
 
-  const { mainArc, mainLeaf, isKitchenSliding, isBathSliding } = useMemo(() => {
-    const kitchenDoor = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_KITCHEN');
-    const bathDoor = FRAMING_PLAN.doors.find((d) => d.id === 'DOOR_BATH');
-
+  const { mainArc, mainLeaf } = useMemo(() => {
     // DOOR_MAIN: hinged inward-up swing arc at (6.165, 1.486), r = 0.862
     const mArc = buildArcPoints(6.165, 1.486, 0.862, Math.PI / 2, Math.PI, 0.025);
     const mLeaf: [number, number, number][] = [
       [6.165, 0.025, 1.486],
       [6.165 - 0.862, 0.025, 1.486],
     ];
-
-    return {
-      mainArc: mArc,
-      mainLeaf: mLeaf,
-      isKitchenSliding: kitchenDoor?.doorStyle === 'glass-sliding',
-      isBathSliding: bathDoor?.doorStyle === 'wood-sliding',
-    };
+    return { mainArc: mArc, mainLeaf: mLeaf };
   }, []);
 
   if (!is2D && !showLockOverlay) return null;
 
-  const slideColor = showLockOverlay ? '#D97706' : '#6B5A49';
-  const yPlan = 0.03;
+  const labels = [
+    ...plan.rooms
+      .filter((room) => !room.mergedWith)
+      .map((room) => ({
+        id: room.id,
+        bounds: room.bounds,
+        title: `${room.locked ? '🔒 ' : ''}${room.nameZh}`,
+        detail: `${room.id === 'helper' ? '閣樓床及床下櫃，全部可移動' : room.nameEn} · ${room.areaSqft} ft²`,
+      })),
+    ...plan.extraZones.map((zone) => ({
+      id: zone.id,
+      bounds: zone.bounds,
+      title: zone.nameZh,
+      detail: `${zone.areaSqft} ft²`,
+    })),
+  ];
 
   return (
     <group name="plan-2d-and-lock-overlay">
-      {/* 1. Architectural 2D Door Symbols (Hinged Swing Arc for Main Door; Sliding Tracks for Kitchen & Bathroom) */}
+      {/* 1. Architectural 2D Door Symbols (Main Door swing arc, then every other door as it is set) */}
       {showDoorSymbols && (
         <group name="door-plan-symbols">
           {/* Main Entrance Door inward-up swing arc */}
@@ -120,84 +162,15 @@ export const Plan2DOverlay: React.FC = () => {
             lineWidth={1.8}
           />
 
-          {/* Kitchen Glass Sliding Door CAD Track + Offset Panel + Arrow Symbol */}
-          {isKitchenSliding && (
-            <group name="plan-symbol-kitchen-sliding">
-              {/* Track rail line */}
-              <Line
-                points={[
-                  [4.6, yPlan, 0.805],
-                  [6.02, yPlan, 0.805],
-                ]}
-                color={slideColor}
-                lineWidth={1.4}
-                dashed
-                dashSize={0.08}
-                gapSize={0.04}
+          {plan.doors.map((door) =>
+            door.id === 'DOOR_MAIN' ? null : (
+              <DoorLines
+                key={door.id}
+                door={door}
+                thickness={plan.walls.find((w) => w.id === door.wallId)!.thickness}
+                locked={showLockOverlay}
               />
-              {/* Offset sliding glass door leaf indicator */}
-              <Line
-                points={[
-                  [5.28, yPlan + 0.005, 0.785],
-                  [5.98, yPlan + 0.005, 0.785],
-                  [5.98, yPlan + 0.005, 0.825],
-                  [5.28, yPlan + 0.005, 0.825],
-                  [5.28, yPlan + 0.005, 0.785],
-                ]}
-                color={showLockOverlay ? '#B45309' : '#4E7A7D'}
-                lineWidth={1.8}
-              />
-              {/* Directional slide arrow inside opening */}
-              <Line
-                points={[
-                  [4.74, yPlan, 0.855],
-                  [5.18, yPlan, 0.855],
-                  [5.1, yPlan, 0.83],
-                ]}
-                color={slideColor}
-                lineWidth={1.3}
-              />
-            </group>
-          )}
-
-          {/* Bathroom Wood Sliding Door CAD Track + Offset Panel + Arrow Symbol */}
-          {isBathSliding && (
-            <group name="plan-symbol-bath-sliding">
-              {/* Track rail line along foyer east face */}
-              <Line
-                points={[
-                  [4.545, yPlan, 0.36],
-                  [4.545, yPlan, 1.94],
-                ]}
-                color={slideColor}
-                lineWidth={1.4}
-                dashed
-                dashSize={0.08}
-                gapSize={0.04}
-              />
-              {/* Offset sliding oak wood panel indicator */}
-              <Line
-                points={[
-                  [4.525, yPlan + 0.005, 0.4],
-                  [4.565, yPlan + 0.005, 0.4],
-                  [4.565, yPlan + 0.005, 1.2],
-                  [4.525, yPlan + 0.005, 1.2],
-                  [4.525, yPlan + 0.005, 0.4],
-                ]}
-                color={showLockOverlay ? '#B45309' : '#8C6239'}
-                lineWidth={1.8}
-              />
-              {/* Directional slide arrow along doorway */}
-              <Line
-                points={[
-                  [4.605, yPlan, 1.8],
-                  [4.605, yPlan, 1.32],
-                  [4.58, yPlan, 1.4],
-                ]}
-                color={slideColor}
-                lineWidth={1.3}
-              />
-            </group>
+            )
           )}
         </group>
       )}
@@ -223,25 +196,19 @@ export const Plan2DOverlay: React.FC = () => {
       {/* 3. Crisp 2D Architectural Room Labels & Dimension Ticks (cameraMode === '2d' ONLY) */}
       {is2D && (
         <group name="plan-2d-annotations">
-          {FRAMING_PLAN.rooms.map((room) => {
-            const cx = (room.bounds.minX + room.bounds.maxX) * 0.5;
-            const cz = (room.bounds.minZ + room.bounds.maxZ) * 0.5;
-            const subLabel = room.id === 'helper' ? '閣樓床及床下櫃，全部可移動' : room.nameEn;
-
-            return (
-              <Html key={room.id} position={[cx, 2.65, cz]} center zIndexRange={[8, 0]}>
-                <div className="pointer-events-none select-none rounded-lg border border-[#D8CBB8]/90 bg-[#FCF9F4]/88 px-2.5 py-1 text-center shadow-sm backdrop-blur-[2px]">
-                  <div className="whitespace-nowrap text-[11px] font-semibold tracking-wide text-[#3D3127]">
-                    {room.locked ? '🔒 ' : ''}
-                    {room.nameZh}
-                  </div>
-                  <div className="whitespace-nowrap text-[9px] font-medium text-[#7B6B5B]">
-                    {subLabel} · {room.areaSqft} ft²
-                  </div>
-                </div>
-              </Html>
-            );
-          })}
+          {labels.map(({ id, bounds, title, detail }) => (
+            <Html
+              key={id}
+              position={[(bounds.minX + bounds.maxX) * 0.5, 2.65, (bounds.minZ + bounds.maxZ) * 0.5]}
+              center
+              zIndexRange={[8, 0]}
+            >
+              <div className="pointer-events-none select-none rounded-lg border border-[#D8CBB8]/90 bg-[#FCF9F4]/88 px-2.5 py-1 text-center shadow-sm backdrop-blur-[2px]">
+                <div className="whitespace-nowrap text-[11px] font-semibold tracking-wide text-[#3D3127]">{title}</div>
+                <div className="whitespace-nowrap text-[9px] font-medium text-[#7B6B5B]">{detail}</div>
+              </div>
+            </Html>
+          ))}
 
           {/* Architectural Dimension Ticks */}
           <DimensionLine start={[0, 5.08]} end={[6.165, 5.08]} label="6,165 mm" />

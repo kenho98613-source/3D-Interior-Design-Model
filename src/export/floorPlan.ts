@@ -1,9 +1,15 @@
+import { doorStyleOf, type DoorFinish } from '../data/doorStyles';
+import { FRAMING_PLAN } from '../data/plan';
+import { doorSymbol } from '../interior/doorSymbol';
+import { doorFrame, wallRect, type Rect } from '../interior/geometry';
+import type { LivePlan } from '../interior/livePlan';
 import type {
-  FramingPlanSpec,
+  DoorOpening,
   FurnitureCatalogItem,
   FurnitureInstance,
   RoomId,
-  WallSegment,
+  RoomZone,
+  Vec2Tuple,
 } from '../types/model';
 import type { BomLine } from './bom';
 
@@ -19,12 +25,13 @@ const FONT =
 const INK = '#2B2927';
 const DIM = '#5E5144';
 
-interface Rect {
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-}
+/** Leaf fill and line colour of a door, shared with the 2D view and the mini-map */
+export const DOOR_COLOURS: Readonly<Record<DoorFinish, { fill: string; line: string }>> = {
+  glass: { fill: '#CBE6F5', line: '#4F7A94' },
+  wood: { fill: '#DFC39D', line: '#8A623C' },
+  cream: { fill: '#F4EDE0', line: '#8E8173' },
+};
+
 type Point = [number, number];
 
 export interface TvMillworkFootprint {
@@ -35,7 +42,7 @@ export interface TvMillworkFootprint {
 }
 
 export interface FloorPlanInput {
-  plan: FramingPlanSpec;
+  plan: LivePlan;
   lines: readonly BomLine[];
   tvMillwork: TvMillworkFootprint;
   dateLabel: string;
@@ -101,45 +108,11 @@ function planRect(r: Rect, attrs: string): string {
   return `<rect x="${n(px(r.minX))}" y="${n(pz(r.minZ))}" width="${n((r.maxX - r.minX) * MM_PER_M)}" height="${n((r.maxZ - r.minZ) * MM_PER_M)}" ${attrs}/>`;
 }
 
-function wallRect(w: WallSegment): Rect {
-  const half = w.thickness / 2;
-  const vertical = w.start[0] === w.end[0];
-  return {
-    minX: Math.min(w.start[0], w.end[0]) - (vertical ? half : 0),
-    maxX: Math.max(w.start[0], w.end[0]) + (vertical ? half : 0),
-    minZ: Math.min(w.start[1], w.end[1]) - (vertical ? 0 : half),
-    maxZ: Math.max(w.start[1], w.end[1]) + (vertical ? 0 : half),
-  };
-}
-
 /** Opening span along its wall, extended through the full wall thickness. */
 function openingRect(o: { start: readonly [number, number]; end: readonly [number, number] }, wall: Rect): Rect {
   return o.start[0] === o.end[0]
     ? { ...wall, minZ: Math.min(o.start[1], o.end[1]), maxZ: Math.max(o.start[1], o.end[1]) }
     : { ...wall, minX: Math.min(o.start[0], o.end[0]), maxX: Math.max(o.start[0], o.end[0]) };
-}
-
-/**
- * Room zones run to the far side of some partitions. For a dimension drawing, pull each edge
- * back to the face of any wall that lies on it, so the size is the clear distance between walls.
- */
-export function clearRoomBounds(bounds: Rect, walls: readonly Rect[]): Rect {
-  const r: Rect = { minX: bounds.minX, maxX: bounds.maxX, minZ: bounds.minZ, maxZ: bounds.maxZ };
-  const eps = 1e-6;
-  const covers = (aMin: number, aMax: number, bMin: number, bMax: number) =>
-    Math.min(aMax, bMax) - Math.max(aMin, bMin) > (bMax - bMin) * 0.5;
-  for (const w of walls) {
-    const vertical = w.maxX - w.minX < w.maxZ - w.minZ;
-    if (vertical && covers(w.minZ, w.maxZ, bounds.minZ, bounds.maxZ)) {
-      if (w.minX <= bounds.minX + eps && w.maxX > bounds.minX) r.minX = Math.max(r.minX, w.maxX);
-      if (w.maxX >= bounds.maxX - eps && w.minX < bounds.maxX) r.maxX = Math.min(r.maxX, w.minX);
-    }
-    if (!vertical && covers(w.minX, w.maxX, bounds.minX, bounds.maxX)) {
-      if (w.minZ <= bounds.minZ + eps && w.maxZ > bounds.minZ) r.minZ = Math.max(r.minZ, w.maxZ);
-      if (w.maxZ >= bounds.maxZ - eps && w.minZ < bounds.maxZ) r.maxZ = Math.min(r.maxZ, w.minZ);
-    }
-  }
-  return r;
 }
 
 /** A run of dimensions between consecutive coordinates, along x (horizontal) or z (vertical). */
@@ -236,7 +209,7 @@ function footprint(inst: FurnitureInstance, item: FurnitureCatalogItem): Point[]
   ]);
 }
 
-function boundsOf(points: readonly Point[]): Rect {
+function boundsOf(points: readonly Readonly<Vec2Tuple>[]): Rect {
   const xs = points.map((p) => p[0]);
   const zs = points.map((p) => p[1]);
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
@@ -281,6 +254,52 @@ function bestPoint(area: Rect, score: (x: number, z: number) => number): Point {
   return best;
 }
 
+const points = (outline: readonly Readonly<Vec2Tuple>[]) =>
+  outline.map(([x, z]) => `${n(px(x))},${n(pz(z))}`).join(' ');
+
+/** Leaves of a door where they stand when open, with the swing of a hinged one and any rail */
+function doorDrawing(door: DoorOpening, thickness: number): { svg: string; leaves: Rect[] } {
+  const { leaves, arc, track } = doorSymbol(door, thickness);
+  if (!door.leaf) return { svg: '', leaves: [] };
+  const colour = DOOR_COLOURS[doorStyleOf(door.leaf.style).finish];
+  const dashed = (path: readonly Vec2Tuple[]) =>
+    path.length
+      ? `<polyline points="${points(path)}" fill="none" stroke="${colour.line}" stroke-width="0.25" stroke-dasharray="1.2 0.8"/>`
+      : '';
+  const panels = leaves.map(
+    (leaf) => `<polygon points="${points(leaf)}" fill="${colour.fill}" stroke="${colour.line}" stroke-width="0.2"/>`
+  );
+  return { svg: dashed(track) + dashed(arc) + panels.join(''), leaves: leaves.map(boundsOf) };
+}
+
+/** A room as dimensioned and listed: its largest clear rectangle and its clear area */
+interface SheetRoom {
+  id: string;
+  name: string;
+  clear: Rect;
+  areaSqm: number;
+}
+
+const rectArea = (r: Rect) => (r.maxX - r.minX) * (r.maxZ - r.minZ);
+
+/** Rooms that still stand on their own, any new closed space, and the entrance */
+function sheetRooms(plan: LivePlan, foyer: Rect): SheetRoom[] {
+  // Zones the walls leave as built carry brochure areas: take theirs from the drawn size instead.
+  const asBuilt = (r: RoomZone) => FRAMING_PLAN.rooms.includes(r);
+  return [
+    ...plan.rooms
+      .filter((r) => !r.mergedWith)
+      .map((r) => ({
+        id: r.id,
+        name: r.nameZh,
+        clear: r.bounds,
+        areaSqm: asBuilt(r) ? rectArea(r.bounds) : r.areaSqm,
+      })),
+    ...plan.extraZones.map((z) => ({ id: z.id, name: z.nameZh, clear: z.bounds, areaSqm: z.areaSqm })),
+    { id: 'foyer', name: '玄關', clear: foyer, areaSqm: rectArea(foyer) },
+  ];
+}
+
 interface PlacedPiece {
   no: number;
   points: Point[];
@@ -299,27 +318,19 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
     if (!r) throw new Error(`Framing Plan 缺少牆身 ${id}`);
     return r;
   };
-  const allWalls = [...wallRects.values()];
   const { envelope } = plan;
 
   const kitchenSouth = wallOf('wall_vbk_kitchen_south');
   const bathEast = wallOf('wall_vbk_bath_east');
-  const rooms = plan.rooms.map((r) => ({
-    id: r.id as RoomId | 'foyer',
-    name: r.nameZh,
-    clear: clearRoomBounds(r.bounds, allWalls),
-  }));
-  const living = rooms.find((r) => r.id === 'living')!.clear;
-  const master = rooms.find((r) => r.id === 'master')!.clear;
-  const single = rooms.find((r) => r.id === 'single')!.clear;
-  const helper = rooms.find((r) => r.id === 'helper')!.clear;
-  const kitchen = rooms.find((r) => r.id === 'kitchen')!.clear;
-  const bath = rooms.find((r) => r.id === 'bath')!.clear;
-  rooms.push({
-    id: 'foyer',
-    name: '玄關',
-    clear: { minX: bathEast.maxX, maxX: envelope.maxX, minZ: kitchenSouth.maxZ, maxZ: living.minZ },
+  const rooms = sheetRooms(plan, {
+    minX: bathEast.maxX,
+    maxX: envelope.maxX,
+    minZ: kitchenSouth.maxZ,
+    maxZ: wallOf('wall_vbk_bath_south').maxZ,
   });
+  const roomOf = (id: RoomId) => plan.rooms.find((r) => r.id === id)!;
+  const kitchen = roomOf('kitchen').bounds;
+  const bath = roomOf('bath').bounds;
 
   // ---- Floor and fixed millwork ----
   out.push(planRect({ minX: 0, maxX: envelope.maxX, minZ: 0, maxZ: envelope.hallMaxZ }, 'fill="#FBF9F5"'));
@@ -350,9 +361,8 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
         overlapArea(b.box, b.box) - overlapArea(a.box, a.box)
     );
   for (const p of pieces) {
-    const pts = p.points.map(([x, z]) => `${n(px(x))},${n(pz(z))}`).join(' ');
     out.push(
-      `<polygon points="${pts}" fill="${esc(p.fill)}" fill-opacity="${p.isHung ? 0.25 : p.isRug ? 0.4 : 0.85}" stroke="#6E5C4D" stroke-width="0.25" stroke-linejoin="round"${p.isRug || p.isHung ? ' stroke-dasharray="1 0.6"' : ''}/>`
+      `<polygon points="${points(p.points)}" fill="${esc(p.fill)}" fill-opacity="${p.isHung ? 0.25 : p.isRug ? 0.4 : 0.85}" stroke="#6E5C4D" stroke-width="0.25" stroke-linejoin="round"${p.isRug || p.isHung ? ' stroke-dasharray="1 0.6"' : ''}/>`
     );
   }
 
@@ -408,14 +418,14 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
     }
   }
 
-  const leaf = 'fill="#E9D5B7" stroke="#6E5843" stroke-width="0.2"';
   for (const door of plan.doors) {
     const r = openingRect(door, wallOf(door.wallId));
     const cx = (r.minX + r.maxX) / 2;
     const cz = (r.minZ + r.maxZ) / 2;
     const width = fmt(mm(door.width));
     out.push(planRect(r, 'fill="#FFFFFF"'));
-    if (door.id === 'DOOR_MAIN') {
+    if (!door.leaf) {
+      // The main door, which cannot be changed
       const [hx, hz] = door.start;
       const rad = door.width * MM_PER_M;
       out.push(
@@ -424,20 +434,20 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
       out.push(line(px(hx), pz(hz), px(hx) - rad, pz(hz), '#6E5843', 0.6));
       obstacles.push({ minX: hx - door.width, maxX: hx, minZ: hz - 0.03, maxZ: hz + 0.03 });
       labels.push(label(r.maxX + 0.1, cz, `大門 ${width}`, true));
-    } else if (door.id === 'DOOR_KITCHEN') {
-      // Sliding leaves are drawn parked open, where Plan2DOverlay and the 3D model show them.
-      out.push(planRect({ minX: 5.28, maxX: 5.98, minZ: 0.785, maxZ: 0.825 }, leaf));
-      labels.push(label(cx, r.minZ - 0.09, `廚房門 ${width}`));
-    } else if (door.id === 'DOOR_BATH') {
-      out.push(planRect({ minX: 4.525, maxX: 4.565, minZ: 0.4, maxZ: 1.2 }, leaf));
-      labels.push(label(r.minX - 0.09, cz, `浴室門 ${width}`, true));
-    } else if (door.id === 'DOOR_MASTER') {
-      out.push(planRect({ minX: 1.39, maxX: 2.13, minZ: 1.968, maxZ: 2.003 }, leaf));
-      labels.push(label(cx, r.minZ - 0.09, `趟門 ${width}`));
-    } else {
-      out.push(line(px(cx), pz(r.minZ), px(cx), pz(r.maxZ), '#3E718F', 0.3, '1.2 0.8'));
-      labels.push(label(r.minX - 0.07, cz, `玻璃趟門 ${width}`, true));
+      continue;
     }
+    const drawing = doorDrawing(door, plan.walls.find((w) => w.id === door.wallId)!.thickness);
+    out.push(drawing.svg);
+    obstacles.push(...drawing.leaves);
+    const name =
+      door.id === 'DOOR_KITCHEN' ? '廚房門' : door.id === 'DOOR_BATH' ? '浴室門' : doorStyleOf(door.leaf.style).nameZh;
+    // Captions go on the side of the wall that the leaf leaves clear.
+    const { normal } = doorFrame(door);
+    const away = -door.leaf.side;
+    const vertical = door.start[0] === door.end[0];
+    const x = vertical ? (normal[0] * away < 0 ? r.minX - 0.09 : r.maxX + 0.09) : cx;
+    const z = vertical ? cz : normal[1] * away < 0 ? r.minZ - 0.09 : r.maxZ + 0.09;
+    labels.push(label(x, z, `${name} ${width}`, vertical));
   }
   labels.push(label((tv.minX + tv.maxX) / 2, tv.minZ + 0.07, `電視牆訂造櫃 ${fmt(mm(tv.maxX - tv.minX))} × ${fmt(mm(tv.maxZ - tv.minZ))}`, false, '#7A654D'));
 
@@ -491,13 +501,15 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
   const w2 = plan.windows.find((w) => w.id === 'W2')!;
   const mainDoor = plan.doors.find((d) => d.id === 'DOOR_MAIN')!;
   const { minX, maxX, minZ, hallMinZ, hallMaxZ } = envelope;
+  /** A room edge as a dimension stop; rooms that no wall sets apart have none */
+  const edge = (id: RoomId, side: keyof Rect) => rooms.filter((r) => r.id === id).map((r) => r.clear[side]);
   const chains = [
-    dimensionChain('x', -1.72, [minX, master.maxX, bath.minX, bath.maxX, kitchen.minX, maxX], minZ - 0.12),
+    dimensionChain('x', -1.72, [minX, ...edge('master', 'maxX'), wallOf('wall_vbk_bath_west').minX, bath.minX, bath.maxX, kitchen.minX, maxX], minZ - 0.12),
     dimensionChain('x', -1.94, [minX, maxX], -1.72),
-    dimensionChain('x', 5.04, [minX, single.maxX, living.minX, living.maxX, helper.maxX], hallMaxZ + 0.27),
+    dimensionChain('x', 5.04, [minX, ...edge('single', 'maxX'), ...edge('living', 'minX'), ...edge('living', 'maxX'), ...edge('helper', 'minX'), maxX], hallMaxZ + 0.27),
     dimensionChain('x', 5.3, [minX, maxX], 5.04),
     dimensionChain('z', -0.92, [hallMinZ, w1.start[1], w1.end[1], w2.start[1], w2.end[1], hallMaxZ], -0.17),
-    dimensionChain('z', -1.18, [hallMinZ, master.maxZ, single.minZ, hallMaxZ], -0.92),
+    dimensionChain('z', -1.18, [hallMinZ, ...edge('master', 'maxZ'), ...edge('single', 'minZ'), hallMaxZ], -0.92),
     dimensionChain('z', -1.4, [hallMinZ, hallMaxZ], -1.18),
     dimensionChain('z', 6.76, [minZ, kitchen.maxZ, kitchenSouth.maxZ, mainDoor.start[1], mainDoor.end[1], hallMaxZ], 6.43),
     dimensionChain('z', 7.02, [minZ, hallMaxZ], 6.76),
@@ -526,7 +538,7 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
     y += 2.8;
     out.push(text(tx, y, room.name));
     out.push(text(right - 19, y, `${fmt(w)} × ${fmt(d)}`, { anchor: 'end' }));
-    out.push(text(right, y, `${((w * d) / 1e6).toFixed(2)} m²`, { anchor: 'end' }));
+    out.push(text(right, y, `${room.areaSqm.toFixed(2)} m²`, { anchor: 'end' }));
     y += 2;
     out.push(line(tx, y, right, y, '#E3DACE', 0.12));
   }
@@ -559,8 +571,8 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
   for (const [fill, name] of [
     [INK, '結構牆／外牆（不可改動）'],
     ['#6A5F55', '廚廁預製牆 VBK（不可改動）'],
-    ['#B9AC9D', '輕間隔牆'],
-    ['#A9CBDD', '玻璃趟門隔斷'],
+    ['#B9AC9D', '輕間隔牆（可移動）'],
+    ['#A9CBDD', '玻璃間隔（可移動）'],
     ['#E3F1F8', '窗（不可改動）'],
   ]) {
     out.push(`<rect x="${n(lx)}" y="${ly - 1.5}" width="5" height="3" fill="${fill}" stroke="#8E8173" stroke-width="0.12"/>`);
@@ -571,10 +583,14 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
     out.push(`<rect x="${n(10 + (i * MM_PER_M) / 2)}" y="270" width="${n(MM_PER_M / 2)}" height="1.6" fill="${i % 2 ? '#FFFFFF' : INK}" stroke="${INK}" stroke-width="0.15"/>`);
   }
   for (const m of [0, 1, 2]) out.push(text(10 + m * MM_PER_M, 274, m === 2 ? '2 m' : String(m), { size: 2.4, anchor: 'middle' }));
+  // The helper's corner stays as built until partitions close it in.
+  const helperNote = FRAMING_PLAN.rooms.includes(roomOf('helper'))
+    ? '工人姐姐區為開放位置，沒有間牆，尺寸只作分區參考。'
+    : '';
   [
     '1. 尺寸取自 3D 模型（根據官方售樓說明書），不包括批盪及飾面；落單或訂造前必須以收樓後現場度尺為準。',
-    '2. 房間尺寸由牆面量至牆面，面積按此計算，玄關分開列出，所以會與模型畫面上的分區面積不同。',
-    '3. 工人姐姐區為開放位置，沒有間牆，尺寸只作分區參考。虛線框為貼天花吊櫃。圖上未畫出廚櫃、嵌入式電器及潔具；趟門以打開位置表示。',
+    '2. 房間尺寸為牆面至牆面的最大長方形，面積為淨面積（非長方形房間會較闊 × 深大），玄關分開列出。',
+    `3. ${helperNote}虛線框為貼天花吊櫃。圖上未畫出廚櫃、嵌入式電器及潔具；門以打開位置表示。`,
   ].forEach((note, i) => out.push(text(10, 280 + i * 4.2, note, { size: 2.6, fill: DIM })));
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${SHEET.width}mm" height="${SHEET.height}mm" viewBox="0 0 ${SHEET.width} ${SHEET.height}" font-family="${FONT}"><rect width="${SHEET.width}" height="${SHEET.height}" fill="#FFFFFF"/>${out.join('')}</svg>`;
