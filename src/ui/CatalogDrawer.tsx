@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { LoftHeadroomNotice } from './SurveyStatusCard';
 import { FRAMING_PLAN, useModelStore } from '../store/useModelStore';
+import { TV_WALL_TAG } from '../data/storageCatalog';
 import { persistGlbFile } from '../persistence/layoutPersistence';
 import type {
   FurnitureCatalogItem,
@@ -28,6 +29,8 @@ type CatalogFilterId =
   | 'vanity_pc'
   | 'bed'
   | 'living_tables'
+  | 'tv'
+  | 'cabinet'
   | 'appliance'
   | 'helper'
   | 'lighting_decor';
@@ -39,8 +42,10 @@ const CATALOG_FILTERS: { id: CatalogFilterId; label: string }[] = [
   { id: 'vanity_pc', label: '梳妝/電腦台' },
   { id: 'bed', label: '床具' },
   { id: 'living_tables', label: '客廳/茶几' },
+  { id: 'tv', label: '電視牆' },
+  { id: 'cabinet', label: '玄關/展示櫃' },
   { id: 'appliance', label: '雪櫃' },
-  { id: 'helper', label: '玄關/工人區' },
+  { id: 'helper', label: '工人區' },
   { id: 'lighting_decor', label: '燈飾裝飾' },
 ];
 
@@ -55,7 +60,8 @@ const CATEGORY_OPTIONS: { value: FurnitureCategory; label: string; defaultGenKey
   { value: 'tv_console', label: '電視櫃', defaultGenKey: 'tv_floating_rounded' },
   { value: 'dining', label: '餐枱', defaultGenKey: 'dining_foldable' },
   { value: 'appliance', label: '雪櫃／電器', defaultGenKey: 'fridge_slim' },
-  { value: 'helper', label: '玄關／工人區', defaultGenKey: 'helper_loft_bed' },
+  { value: 'cabinet', label: '玄關櫃／展示櫃', defaultGenKey: 'entry_tall_niche' },
+  { value: 'helper', label: '工人區', defaultGenKey: 'helper_loft_bed' },
   { value: 'rug', label: '地毯', defaultGenKey: 'rug_rect' },
   { value: 'lighting', label: '燈飾', defaultGenKey: 'lamp_floor_pleated' },
   { value: 'decor', label: '裝飾／綠植', defaultGenKey: 'plant_olive' },
@@ -83,6 +89,7 @@ const SWAP_GROUPS: readonly (readonly FurnitureCategory[])[] = [
   ['tv_console', 'tv'],
   ['rug'],
   ['helper'],
+  ['cabinet'],
   ['appliance'],
   ['lighting', 'decor'],
 ];
@@ -205,6 +212,14 @@ export const CatalogDrawer: React.FC = () => {
           item.category === 'dining' ||
           item.category === 'rug';
         if (!isLivingTable) return false;
+      } else if (filter === 'tv') {
+        const isTvWall =
+          item.category === 'tv_console' ||
+          item.category === 'tv' ||
+          item.tags.includes(TV_WALL_TAG);
+        if (!isTvWall) return false;
+      } else if (filter === 'cabinet') {
+        if (item.category !== 'cabinet') return false;
       } else if (filter === 'appliance') {
         if (item.category !== 'appliance') return false;
       } else if (filter === 'helper') {

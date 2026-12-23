@@ -1,5 +1,6 @@
 import React from 'react';
 import type { FurnitureCategory } from '../types/model';
+import { STORAGE_DRAWINGS } from './storageDrawings';
 
 interface FurnitureThumbnailSvgProps {
   category: FurnitureCategory;
@@ -15,11 +16,12 @@ const STROKE = '#6E5C4D';
 const OAK = '#D8B890';
 const LED = '#FFE3B3';
 
-/** Drawings for the pieces in `data/builtInCatalog.ts`, keyed by generator. */
+/** Drawings for the pieces in `data/builtInCatalog.ts` and `data/storageCatalog.ts`, keyed by generator. */
 const BUILT_IN_DRAWINGS: Record<
   string,
   (color: string, widthM: number) => React.ReactNode
 > = {
+  ...STORAGE_DRAWINGS,
   fridge_slim: (color) => (
     <>
       <rect x="35" y="7" width="26" height="51" rx="2.5" fill={color} stroke={STROKE} strokeWidth="1.35" />

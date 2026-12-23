@@ -4,6 +4,7 @@ import {
   FRAMING_PLAN,
   inferRoomFromPosition,
 } from '../store/useModelStore';
+import { TV_WALL_FURNITURE } from '../data/tvWall';
 import { ceilingHeightOver, dimensionsOf } from '../furniture/placement';
 import type {
   FurnitureCatalogItem,
@@ -21,7 +22,10 @@ import type {
  * Files exported before versioning existed carry no `schemaVersion` and are read as version 0.
  * Bump this, and convert older data in `parseLayout`, whenever a stored field changes meaning.
  */
-export const LAYOUT_SCHEMA_VERSION = 2;
+export const LAYOUT_SCHEMA_VERSION = 4;
+
+/** From this version on the cabinets of the TV wall are furniture instead of fixed joinery */
+const MOVABLE_TV_WALL_VERSION = 4;
 
 /** Everything a user can change. Framing Plan (structural) data is never part of a layout. */
 export interface LayoutState {
@@ -51,6 +55,7 @@ const CATEGORIES: ReadonlySet<string> = new Set(
     chair: true,
     dining: true,
     helper: true,
+    cabinet: true,
     lighting: true,
     decor: true,
     coffee_table: true,
@@ -244,6 +249,11 @@ export function parseLayout(raw: unknown): ParseResult {
     return { ok: false, error: '佈局資料內沒有可讀取的傢俬' };
   }
 
+  const skippedCount = raw.furniture.length - furniture.length;
+  if (version < MOVABLE_TV_WALL_VERSION) {
+    furniture.push(...TV_WALL_FURNITURE.map((f) => parseInstance(f, itemsById)).filter(notNull));
+  }
+
   return {
     ok: true,
     layout: {
@@ -255,7 +265,7 @@ export function parseLayout(raw: unknown): ParseResult {
       customItems,
       customPlugins,
     },
-    skippedCount: raw.furniture.length - furniture.length,
+    skippedCount,
   };
 }
 

@@ -1,5 +1,6 @@
 import type { FurnitureInstance } from '../types/model';
 import { FRAMING_PLAN } from './plan';
+import { TV_WALL_FURNITURE } from './tvWall';
 import { FLOATING_TV_BASE_Y } from '../furniture/placement';
 
 const CEILING = FRAMING_PLAN.netCeilingHeightM;
@@ -42,6 +43,7 @@ export const INITIAL_FURNITURE: FurnitureInstance[] = [
     rotationY: 0,
     colorHex: '#F4EFE8',
   },
+  ...TV_WALL_FURNITURE,
   {
     instanceId: 'inst-floor-lamp',
     catalogId: 'lamp-arc-cream',

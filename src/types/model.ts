@@ -229,6 +229,7 @@ export type FurnitureCategory =
   | 'chair'
   | 'dining'
   | 'helper'
+  | 'cabinet'
   | 'lighting'
   | 'decor'
   | 'coffee_table'

@@ -215,7 +215,7 @@ export const BUILT_IN_CATALOG_ITEMS: FurnitureCatalogItem[] = [
     pluginId: 'plugin-helper-modular',
     nameZh: '玄關鞋櫃連淺橡木偷空格（燈掣＋3000K）',
     nameEn: 'Entry Shoe Cabinet with Oak Niche',
-    category: 'helper',
+    category: 'cabinet',
     roomHint: 'helper',
     dimensions: { width: 1.04, depth: 0.36, height: 1.42 },
     sizeLimits: { width: [0.8, 1.1], depth: [0.3, 0.45] },

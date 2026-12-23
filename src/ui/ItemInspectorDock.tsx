@@ -12,13 +12,11 @@ import {
   RotateCw,
   Ruler,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import {
   FRAMING_PLAN,
-  TV_WALL_MILLWORK,
   useModelStore,
 } from '../store/useModelStore';
 import { sizedItem } from '../furniture/placement';
@@ -40,7 +38,8 @@ const CATEGORY_LABEL_ZH: Record<FurnitureCategory, string> = {
   vanity: '無腳梳妝台',
   chair: '座椅／梳妝凳',
   dining: '餐枱',
-  helper: '玄關／工人區',
+  helper: '工人區',
+  cabinet: '玄關櫃／展示櫃',
   lighting: '燈飾',
   decor: '裝飾／綠植',
   coffee_table: '茶几',
@@ -81,6 +80,7 @@ const SWAP_GROUPS: readonly (readonly FurnitureCategory[])[] = [
   ['tv_console', 'tv'],
   ['rug'],
   ['helper'],
+  ['cabinet'],
   ['appliance'],
   ['lighting', 'decor'],
 ];
@@ -444,7 +444,7 @@ export const ItemInspectorDock: React.FC = () => {
           </button>
         </div>
 
-        {/* Unit & Millwork Summary Cards */}
+        {/* Unit Summary Cards */}
         <div className="space-y-2">
           <div className="rounded-xl border border-[#E6DDD1] bg-white/85 p-3">
             <div className="flex items-center justify-between">
@@ -472,20 +472,6 @@ export const ItemInspectorDock: React.FC = () => {
           </div>
 
           <SurveyStatusCard />
-
-          <div className="rounded-xl border border-[#E6DDD1] bg-white/85 p-3">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-cream-espresso">
-              <Sparkles className="h-3.5 w-3.5 text-cream-caramel" />
-              電視牆訂造櫃配置
-            </div>
-            <p className="mt-1 text-[10.5px] leading-relaxed text-cream-taupe">
-              全闊{' '}
-              <span className="font-mono font-semibold text-cream-espresso">
-                {formatMm(TV_WALL_MILLWORK.totalWidth)} mm
-              </span>{' '}
-              橫身三門吊櫃＋左右對稱 4 層 3000K 暖光玻璃模型展示櫃。
-            </p>
-          </div>
         </div>
       </div>
     );

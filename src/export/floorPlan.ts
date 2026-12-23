@@ -27,17 +27,9 @@ interface Rect {
 }
 type Point = [number, number];
 
-export interface TvMillworkFootprint {
-  spanMinX: number;
-  spanMaxX: number;
-  wallBackZ: number;
-  frontZ: number;
-}
-
 export interface FloorPlanInput {
   plan: FramingPlanSpec;
   lines: readonly BomLine[];
-  tvMillwork: TvMillworkFootprint;
   dateLabel: string;
 }
 
@@ -291,7 +283,7 @@ interface PlacedPiece {
   isHung: boolean;
 }
 
-export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorPlanInput): string {
+export function buildFloorPlanSvg({ plan, lines, dateLabel }: FloorPlanInput): string {
   const out: string[] = [];
   const wallRects = new Map(plan.walls.map((w) => [w.id, wallRect(w)]));
   const wallOf = (id: string): Rect => {
@@ -321,17 +313,10 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
     clear: { minX: bathEast.maxX, maxX: envelope.maxX, minZ: kitchenSouth.maxZ, maxZ: living.minZ },
   });
 
-  // ---- Floor and fixed millwork ----
+  // ---- Floor ----
   out.push(planRect({ minX: 0, maxX: envelope.maxX, minZ: 0, maxZ: envelope.hallMaxZ }, 'fill="#FBF9F5"'));
   out.push(planRect(kitchen, 'fill="#F3EFE8"'));
   out.push(planRect(bath, 'fill="#F3EFE8"'));
-  const tv: Rect = {
-    minX: tvMillwork.spanMinX,
-    maxX: tvMillwork.spanMaxX,
-    minZ: tvMillwork.wallBackZ,
-    maxZ: tvMillwork.frontZ,
-  };
-  out.push(planRect(tv, 'fill="#EFE7DB" stroke="#A08B73" stroke-width="0.2" stroke-dasharray="1.2 0.8"'));
 
   // ---- Furniture: rugs at the bottom, then large pieces before small ones ----
   const pieces: PlacedPiece[] = lines
@@ -369,7 +354,7 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
     out.push(planRect(wallOf(w.id), `fill="${fill}"`));
   }
 
-  const obstacles: Rect[] = [tv];
+  const obstacles: Rect[] = [];
   const label = (x: number, z: number, value: string, vertical = false, fill = INK) => {
     const size = 2.3;
     const w = textWidth(value, size) + 1;
@@ -439,7 +424,6 @@ export function buildFloorPlanSvg({ plan, lines, tvMillwork, dateLabel }: FloorP
       labels.push(label(r.minX - 0.07, cz, `玻璃趟門 ${width}`, true));
     }
   }
-  labels.push(label((tv.minX + tv.maxX) / 2, tv.minZ + 0.07, `電視牆訂造櫃 ${fmt(mm(tv.maxX - tv.minX))} × ${fmt(mm(tv.maxZ - tv.minZ))}`, false, '#7A654D'));
 
   // ---- Room labels: the spot in each room that hides the least furniture ----
   const roomLabels: string[] = [];

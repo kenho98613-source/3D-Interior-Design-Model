@@ -17,25 +17,25 @@ import { makeReededGlassMat, makeWarmLedMat } from './expandedBuilders';
  * (for ceiling cabinets that is the bottom edge, not the floor).
  */
 
-const DOOR = 0.02;
-const GAP = 0.004;
+export const DOOR = 0.02;
+export const GAP = 0.004;
 
-const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-const steel = () => makeMat('#BFB6AA', 0.28, 0.6);
-const shadow = () => makeMat('#8D8173', 0.8);
-const oak = () => makeOakMat('#DEC19A', 0.5);
+export const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+export const steel = () => makeMat('#BFB6AA', 0.28, 0.6);
+export const shadow = () => makeMat('#8D8173', 0.8);
+export const oak = () => makeOakMat('#DEC19A', 0.5);
 const isOak = (hex: string) => hex.toLowerCase() === '#dfc39d';
 /** The chosen colour as paint, or as wood grain when it is the oak swatch */
-const finish = (hex: string) => (isOak(hex) ? makeOakMat(hex, 0.52) : makeMat(hex, 0.4, 0.02));
+export const finish = (hex: string) => (isOak(hex) ? makeOakMat(hex, 0.52) : makeMat(hex, 0.4, 0.02));
 
-const addLed = (
+export const addLed = (
   group: THREE.Group,
   size: [number, number, number],
   pos: [number, number, number],
   intensity = 1.5
 ) => addMesh(group, box(...size), makeWarmLedMat(intensity), pos, [0, 0, 0], false, false);
 
-interface DoorRow {
+export interface DoorRow {
   w: number;
   /** Bottom and height of the row */
   y: number;
@@ -49,7 +49,7 @@ interface DoorRow {
 }
 
 /** A row of flat doors with fine gaps; pulls sit in pairs along the meeting edges. */
-function addDoorRow(group: THREE.Group, { w, y, h, z, count, mat, pullY }: DoorRow) {
+export function addDoorRow(group: THREE.Group, { w, y, h, z, count, mat, pullY }: DoorRow) {
   const pitch = w / count;
   for (let i = 0; i < count; i++) {
     const x = -w / 2 + pitch * (i + 0.5);

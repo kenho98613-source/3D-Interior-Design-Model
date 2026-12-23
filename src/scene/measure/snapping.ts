@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { dimensionsOf } from '../../furniture/placement';
-import { TV_WALL_MILLWORK, useModelStore } from '../../store/useModelStore';
+import { useModelStore } from '../../store/useModelStore';
 import type { Vec3Tuple } from '../../types/model';
 
 /**
@@ -118,21 +118,7 @@ interface Piece {
 
 const IDENTITY = new THREE.Matrix4();
 
-const FIXED_PIECES: Piece[] = [
-  TV_WALL_MILLWORK.overhead,
-  TV_WALL_MILLWORK.leftGlassCabinet,
-  TV_WALL_MILLWORK.rightGlassCabinet,
-].map((part) => ({
-  key: part,
-  toWorld: IDENTITY,
-  box: new THREE.Box3(
-    new THREE.Vector3(part.minX, part.minY, TV_WALL_MILLWORK.wallBackZ),
-    new THREE.Vector3(part.maxX, part.maxY, TV_WALL_MILLWORK.frontZ)
-  ),
-  round: false,
-}));
-
-/** The furniture or built-in cabinet that a mesh is part of, at its overall size */
+/** The furniture that a mesh is part of, at its overall size */
 function pieceOf(obj: THREE.Mesh): Piece | null {
   const { furniture, catalogItems } = useModelStore.getState();
   for (let cur: THREE.Object3D | null = obj; cur; cur = cur.parent) {
@@ -155,8 +141,7 @@ function pieceOf(obj: THREE.Mesh): Piece | null {
       ),
     };
   }
-  const centre = new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3());
-  return FIXED_PIECES.find((p) => p.box.containsPoint(centre)) ?? null;
+  return null;
 }
 
 /** True when the matrix only turns by quarter turns, so boxes stay boxes. */
